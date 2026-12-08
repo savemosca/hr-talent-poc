@@ -3,16 +3,24 @@
 function localizedError(message) {
   if (language === "en") return message;
   return message
-    .replace("target must be between 1 and 5.", "il livello atteso deve essere tra 1 e 5.")
+    .replace("age must be a whole number between 14 and 100.", "l’età deve essere un numero intero tra 14 e 100.")
+    .replace("check ID, name and department.", "controlla matricola, nome e reparto.")
+    .replace("check name and department.", "controlla nome e reparto.")
+    .replace("duplicate ID ", "matricola duplicata: ")
+    .replace("duplicate name ", "nome duplicato: ")
+    .replace("; add a Matricola column.", "; aggiungi la colonna Matricola.")
+    .replace("Duplicate column: ", "Colonna duplicata: ")
+    .replace("target must be between 1 and 4.", "il livello atteso deve essere tra 1 e 4.")
     .replace("must use a valid YYYY-MM-DD date.", "deve essere una data valida nel formato AAAA-MM-GG.")
     .replace(
-      "history must contain YYYY-MM-DD:score entries between 1 and 5.",
-      "lo storico deve contenere voci AAAA-MM-GG:punteggio tra 1 e 5.",
+      "history must contain YYYY-MM-DD:score entries between 1 and 4.",
+      "lo storico deve contenere voci AAAA-MM-GG:punteggio tra 1 e 4.",
     )
     .replace(
       "history dates must be unique and chronological.",
       "le date dello storico devono essere uniche e in ordine cronologico.",
     )
+    .replace("This is an Excel file: save it as CSV first.", "Questo è un file Excel: salvalo prima come CSV.")
     .replace("The file is empty.", "Il file è vuoto.")
     .replace("Missing required column: ", "Colonna obbligatoria mancante: ")
     .replace("Invalid quotes in the CSV file.", "Virgolette non valide nel file CSV.")
@@ -24,9 +32,10 @@ function localizedError(message) {
     )
     .replace("must be a number.", "deve essere un numero.")
     .replace(
-      "scores must be between 1 and 5 and weight must be positive.",
-      "i punteggi devono essere tra 1 e 5 e il peso deve essere positivo.",
+      "scores must be between 1 and 4 and weight must be positive.",
+      "i punteggi devono essere tra 1 e 4 e il peso deve essere positivo.",
     )
+    .replace("must be between 1 and 4.", "deve essere tra 1 e 4.")
     .replace("inconsistent personal data for ", "dati personali incoerenti per ")
     .replace("duplicate skill for ", "competenza duplicata per ")
     .replace(
@@ -56,6 +65,7 @@ $("people-list").onclick = (e) => {
   if (!button || !dataset.some((p) => p.id === button.dataset.person)) return;
   current = button.dataset.person;
   profileTab = "overview";
+  linkPhoto(button);
   setMainView("profile");
 };
 $("team-list").onclick = (e) => {
@@ -110,8 +120,19 @@ $("theme").onclick = () => {
   try {
     localStorage.setItem("talentflow-theme", darkTheme ? "dark" : "light");
   } catch {}
-  updateTheme();
+  withTransition(updateTheme);
 };
+// Pointing at a skill highlights it both in the radar and in the list.
+for (const id of ["radar", "skill-list"]) {
+  const highlight = (skill) => {
+    for (const area of ["radar", "skill-list"])
+      $(area)
+        .querySelectorAll("[data-skill]")
+        .forEach((el) => el.classList.toggle("is-highlighted", el.dataset.skill === skill));
+  };
+  $(id).onmouseover = (e) => highlight(e.target.closest("[data-skill]")?.dataset.skill);
+  $(id).onmouseleave = () => highlight(undefined);
+}
 $("search").oninput = (e) => {
   searchTerm = e.target.value.trim().toLocaleLowerCase();
   render();
@@ -141,21 +162,23 @@ $("person").onchange = (e) => {
 };
 $("template").onclick = () => {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([csvEncode(sampleRows())], { type: "text/csv;charset=utf-8" }));
+  a.href = URL.createObjectURL(
+    new Blob([csvEncode(sampleEmployeeRows(), employeeHeaders)], { type: "text/csv;charset=utf-8" }),
+  );
   a.download = "talentflow-sample.csv";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
-$("file").onchange = async (e) => {
-  const file = e.target.files[0];
+async function importFile(file) {
   if (!file) return;
   try {
-    const csv = await file.text();
-    const next = loadData(parseCSV(csv));
+    if (/\.xlsx?$/i.test(file.name)) throw Error("This is an Excel file: save it as CSV first.");
+    const rows = parseCSV(decodeCSV(await file.arrayBuffer()));
+    const next = loadData(rows);
     sessionDataSaved = false;
     try {
       sessionStorage.removeItem("talentflow-import");
-      sessionStorage.setItem("talentflow-import", JSON.stringify({ name: file.name, csv }));
+      sessionStorage.setItem("talentflow-import", JSON.stringify({ name: file.name, rows: keepKnownColumns(rows) }));
       sessionDataSaved = true;
     } catch {}
     dataset = next;
@@ -176,6 +199,29 @@ $("file").onchange = async (e) => {
       (language === "en" ? "Import failed: " : "Importazione non riuscita: ") + localizedError(err.message);
     $("error").hidden = false;
   }
+}
+$("file").onchange = async (e) => {
+  await importFile(e.target.files[0]);
   e.target.value = "";
 };
+// A file dropped outside the drop area must not replace the page.
+document.ondragover = document.ondrop = (e) => e.preventDefault();
+let dragDepth = 0;
+const markDrop = (active) => $("drop-area").classList.toggle("is-dragging", active);
+$("drop-area").ondragenter = () => markDrop(++dragDepth > 0);
+$("drop-area").ondragleave = () => markDrop(--dragDepth > 0);
+$("drop-area").ondrop = (e) => {
+  e.preventDefault();
+  dragDepth = 0;
+  markDrop(false);
+  importFile(e.dataTransfer.files[0]);
+};
+$("open-people").onclick = () => setMainView("people");
+// What HR looks at for each soft skill; the same for every person.
+$("soft-metrics").innerHTML = framework.soft
+  .map(
+    (s, i) =>
+      `<section><h3>${i + 1}. ${escapeHtml(s.skill)} <small>${s.weight}%</small></h3><p>${escapeHtml(s.description)}</p><ul>${s.metrics.map((m) => `<li>${escapeHtml(m)}</li>`).join("")}</ul></section>`,
+  )
+  .join("");
 applyLanguage();

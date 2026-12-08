@@ -7,6 +7,7 @@ import math
 import posixpath
 import re
 import sys
+import unicodedata
 import zipfile
 from datetime import date, timedelta
 from pathlib import Path
@@ -23,7 +24,25 @@ ALIASES = {'nome': 'name', 'ruolo': 'role', 'reparto': 'department',
            'prossimo_ruolo': 'next_role', 'tipo': 'type', 'iniziale': 'initial',
            'attuale': 'current', 'peso': 'weight', 'azione_sviluppo': 'development_action'}
 PERSON_FIELDS = ('name', 'role', 'department', 'tenure_years', 'job_description',
-                 'career_path', 'next_role', 'aspiration', 'availability')
+                 'career_path', 'next_role', 'aspiration', 'availability', 'age', 'level', 'cost_center')
+SCORE_MIN, SCORE_MAX = 1, 4
+# Employee format: one row per person. Titles must match js/framework.js (checked by the tests).
+EMPLOYEE_COLUMNS = ('Nome', 'Età', 'Ruolo', 'Livello', 'Centro di costo', 'Reparto', 'Job description')
+SKILLS = {
+    'Soft': ('Leadership & People Management', 'Effective Communication', 'Teamwork & Collaboration',
+             'Problem Solving', 'Decision Making', 'Adaptability & Change Management', 'Results Orientation',
+             'Conflict Management', 'Emotional Intelligence', 'Organizational Awareness'),
+    'Hard': ('Mechanical and electromechanical assembly', 'Technical drawing interpretation',
+             'Use of hand, power, and pneumatic tools', 'Quality control and measurement techniques',
+             'Functional product testing', 'ERP/MES systems operation', 'Lean Manufacturing and 5S',
+             'Health and safety compliance', 'Troubleshooting and defect resolution',
+             'Production documentation and reporting'),
+}
+SCORE_COLUMNS = tuple(f'{kind} {phase} - {skill}' for kind, skills in SKILLS.items()
+                      for phase in ('iniziale', 'attuale') for skill in skills)
+OPTIONAL_COLUMNS = ('Matricola', 'Percorso di carriera', 'Prossimo ruolo', 'Aspirazione', 'Disponibilità',
+                    'Data valutazione iniziale', 'Data valutazione attuale', 'Valutatore')
+EMPLOYEE_DATES = ('Data valutazione iniziale', 'Data valutazione attuale')
 DATE_FIELDS = ('initial_date', 'current_date', 'development_due')
 
 
@@ -48,6 +67,10 @@ def read_workbook(path, sheet_name):
             properties = workbook.find(MAIN + 'workbookPr')
             date_1904 = properties is not None and properties.get('date1904', '').lower() in ('1', 'true')
             sheet = next((s for s in workbook.findall(f'.//{MAIN}sheet') if s.get('name') == sheet_name), None)
+            sheets = workbook.findall(f'.//{MAIN}sheet')
+            # HR exports usually have a single sheet with an arbitrary name.
+            if sheet is None and sheet_name == 'Data' and len(sheets) == 1:
+                sheet = sheets[0]
             if sheet is None:
                 raise ConversionError(f'Sheet {sheet_name!r} not found. Use --sheet to select another sheet.')
             relationship_id = sheet.get(REL + 'id')
@@ -122,6 +145,9 @@ def date_value(value, date_1904, row, label):
                 base = date(1899, 12, 31) if serial < 60 else date(1899, 12, 30)
                 converted = base + timedelta(days=int(serial))
             return converted.isoformat()
+        italian = re.fullmatch(r'(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})', value)
+        if italian:
+            return date(int(italian[3]), int(italian[2]), int(italian[1])).isoformat()
         if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', value):
             raise ValueError('expected ISO date')
         return date.fromisoformat(value).isoformat()
@@ -154,12 +180,12 @@ def normalize_rows(rows, date_1904):
         if item['type'] not in ('soft', 'hard'):
             raise ConversionError(f'Row {row_number}: type must be soft or hard.')
         for field in ('initial', 'current'):
-            if not 1 <= number(item[field], row_number, field) <= 5:
-                raise ConversionError(f'Row {row_number}: {field} must be between 1 and 5.')
+            if item[field] and not SCORE_MIN <= number(item[field], row_number, field) <= SCORE_MAX:
+                raise ConversionError(f'Row {row_number}: {field} must be between 1 and 4.')
         if number(item['weight'], row_number, 'weight') <= 0:
             raise ConversionError(f'Row {row_number}: weight must be greater than zero.')
-        if item.get('target') and not 1 <= number(item['target'], row_number, 'target') <= 5:
-            raise ConversionError(f'Row {row_number}: target must be between 1 and 5.')
+        if item.get('target') and not SCORE_MIN <= number(item['target'], row_number, 'target') <= SCORE_MAX:
+            raise ConversionError(f'Row {row_number}: target must be between 1 and 4.')
         for field in DATE_FIELDS:
             if field in item:
                 item[field] = date_value(item[field], date_1904, row_number, field)
@@ -170,8 +196,8 @@ def normalize_rows(rows, date_1904):
                 if len(parts) != 2 or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', parts[0]):
                     raise ConversionError(f'Row {row_number}: history must use YYYY-MM-DD:score entries separated by |.')
                 day = date_value(parts[0], date_1904, row_number, 'history')
-                if day <= previous or not 1 <= number(parts[1], row_number, 'history score') <= 5:
-                    raise ConversionError(f'Row {row_number}: history dates must increase and scores must be between 1 and 5.')
+                if day <= previous or not SCORE_MIN <= number(parts[1], row_number, 'history score') <= SCORE_MAX:
+                    raise ConversionError(f'Row {row_number}: history dates must increase and scores must be between 1 and 4.')
                 previous = day
         identity = tuple(item.get(field, '') for field in PERSON_FIELDS)
         person = people.setdefault(item['id'], {'identity': identity, 'skills': set(), 'types': set()})
@@ -187,6 +213,67 @@ def normalize_rows(rows, date_1904):
         if person['types'] != {'soft', 'hard'}:
             raise ConversionError(f'ID {person_id}: at least one soft skill and one hard skill are required.')
     return names, output, len(people)
+
+
+def header_key(title):
+    """Compare headers without case, accents, spaces or punctuation, like the dashboard."""
+    plain = ''.join(c for c in unicodedata.normalize('NFD', str(title)) if not unicodedata.combining(c))
+    return re.sub(r'[^a-z0-9]+', '_', plain.lower()).strip('_')
+
+
+def is_employee_format(header):
+    return not {'skill', 'type', 'tipo'} & {header_key(title) for title in header}
+
+
+def normalize_employees(rows, date_1904):
+    """Validate the one-row-per-employee format, keeping its columns."""
+    if len(rows) < 2:
+        raise ConversionError('The selected sheet has no data rows.')
+    # Other accepted titles, as in the dashboard.
+    aliases = {'name': 'nome', 'nominativo': 'nome', 'cognome_e_nome': 'nome', 'surname': 'cognome', 'age': 'eta',
+               'role': 'ruolo', 'level': 'livello', 'cost_center': 'centro_di_costo', 'centro_costo': 'centro_di_costo',
+               'department': 'reparto', 'id': 'matricola', 'id_dipendente': 'matricola',
+               'codice_dipendente': 'matricola', 'percorso': 'percorso_di_carriera',
+               'career_path': 'percorso_di_carriera', 'next_role': 'prossimo_ruolo', 'aspiration': 'aspirazione',
+               'availability': 'disponibilita', 'initial_date': 'data_valutazione_iniziale',
+               'current_date': 'data_valutazione_attuale', 'assessor': 'valutatore',
+               'tenure_years': 'anzianita_anni'}
+    known = {header_key(title) for title in EMPLOYEE_COLUMNS + SCORE_COLUMNS + OPTIONAL_COLUMNS}
+    known |= {'cognome', 'anzianita_anni'}
+    all_keys = [aliases.get(header_key(title), header_key(title)) for title in rows[0]]
+    # Columns the dashboard does not use are dropped, so other personal data is not copied to the CSV.
+    kept = [i for i, key in enumerate(all_keys) if key in known]
+    keys = [all_keys[i] for i in kept]
+    titles = [str(rows[0][i]).strip() for i in kept]
+    if len(keys) != len(set(keys)):
+        raise ConversionError('Duplicate column names are not supported.')
+    missing = [title for title in EMPLOYEE_COLUMNS + SCORE_COLUMNS if header_key(title) not in keys]
+    if missing:
+        raise ConversionError('Missing required columns: ' + ', '.join(missing))
+    has_id = 'matricola' in keys
+    output, seen = [], set()
+    for row_number, values in enumerate(rows[1:], start=2):
+        item = {key: str(values[i]).strip() if i < len(values) else '' for key, i in zip(keys, kept)}
+        full_name = ' '.join(filter(None, (item['nome'], item.get('cognome'))))
+        person_id = item['matricola'] if has_id else full_name
+        if not person_id or not full_name or not item['reparto']:
+            raise ConversionError(f"Row {row_number}: {'Matricola, ' if has_id else ''}Nome and Reparto are required.")
+        if person_id in seen:
+            hint = '' if has_id else ' Add a Matricola column to distinguish people with the same name.'
+            raise ConversionError(f'Row {row_number}: duplicate employee {person_id}.{hint}')
+        seen.add(person_id)
+        if item['eta'] and not (re.fullmatch(r'[0-9]+', item['eta']) and 14 <= int(item['eta']) <= 100):
+            raise ConversionError(f'Row {row_number}: Età must be a whole number between 14 and 100.')
+        for title in SCORE_COLUMNS:
+            score = item[header_key(title)]  # blank means not assessed yet
+            if score and not SCORE_MIN <= number(score, row_number, title) <= SCORE_MAX:
+                raise ConversionError(f'Row {row_number}: {title} must be between 1 and 4.')
+        for title in EMPLOYEE_DATES:
+            key = header_key(title)
+            if key in item:
+                item[key] = date_value(item[key], date_1904, row_number, title)
+        output.append([item[key] for key in keys])
+    return titles, output, len(output)
 
 
 def available_output(input_path):
@@ -214,7 +301,8 @@ def main(argv=None):
     if input_path.suffix.lower() != '.xlsx' or not input_path.is_file():
         raise ConversionError('Select an existing .xlsx file (not .xls or .xlsm).')
     rows, date_1904 = read_workbook(input_path, args.sheet)
-    headers, data, people_count = normalize_rows(rows, date_1904)
+    normalize = normalize_employees if rows and is_employee_format(rows[0]) else normalize_rows
+    headers, data, people_count = normalize(rows, date_1904)
     output_path = Path(args.output).expanduser() if args.output else available_output(input_path)
     if output_path.resolve() == input_path.resolve():
         raise ConversionError('The output path must not be the Excel workbook.')
@@ -228,7 +316,7 @@ def main(argv=None):
     except FileExistsError:
         raise ConversionError(f'Output already exists: {output_path}. Choose a different path.') from None
     print(f'Created: {output_path.resolve()}')
-    print(f'Validated: {people_count} people, {len(data)} skill rows. Import this CSV in TalentFlow.')
+    print(f'Validated: {people_count} people, {len(data)} rows. Import this CSV in TalentFlow.')
     return 0
 
 

@@ -41,17 +41,23 @@ function portraitTile(id) {
     if (femalePortraitIds.has(`P${String(n).padStart(3, "0")}`) === female) rank++;
   return slots[Math.min(rank - 1, slots.length - 1)];
 }
-function portraitPosition(id) {
-  const index = portraitTile(id);
-  return index >= 50
-    ? `--portrait-extra-position:${(index - 50) * 100}%`
-    : `--portrait-x:${((index % 10) * 100) / 9}%;--portrait-y:${Math.floor(index / 10) * 25}%`;
-}
-function portraitInlineStyle(id) {
-  const index = portraitTile(id);
-  if (index >= 50)
-    return `background-image:url('assets/portraits/additional-women.png');background-size:200% 100%;background-position:${(index - 50) * 100}% 0%;background-repeat:no-repeat;color:transparent`;
-  const x = ((index % 10) * 100) / 9,
-    y = Math.floor(index / 10) * 25;
-  return `background-image:url('assets/portraits/demo-portrait-sprite.png');background-size:1000% 500%;background-position:${x}% ${y}%;background-repeat:no-repeat;color:transparent`;
+// The faces are not evenly spaced in the main image, so each one has its own horizontal centre, in pixels.
+const faceCentres = [
+  [82, 246, 418, 588, 755, 925, 1104, 1270, 1443, 1615],
+  [80, 248, 420, 590, 757, 935, 1104, 1281, 1481, 1674],
+  [84, 251, 421, 596, 775, 950, 1130, 1303, 1486, 1679],
+  [80, 259, 431, 604, 780, 954, 1130, 1310, 1490, 1675],
+  [88, 262, 431, 605, 780, 956, 1131, 1311, 1499, 1676],
+];
+const PORTRAIT_SHEET = { width: 1774, height: 887 };
+// Crops a square around the face; narrow enough to leave out the neighbouring portraits.
+function portraitStyle(id) {
+  const index = portraitTile(id),
+    extra = index >= 50,
+    size = extra ? 660 : 150,
+    centre = extra ? [450, 1338][index - 50] : faceCentres[Math.floor(index / 10)][index % 10],
+    top = extra ? 10 : Math.floor(index / 10) * (PORTRAIT_SHEET.height / 5) + 1,
+    { width, height } = PORTRAIT_SHEET,
+    percent = (value) => (value * 100).toFixed(3) + "%";
+  return `background-image:url('assets/portraits/${extra ? "additional-women" : "demo-portrait-sprite"}.png');background-size:${percent(width / size)} ${percent(height / size)};background-position:${percent((centre - size / 2) / (width - size))} ${percent(top / (height - size))}`;
 }

@@ -1,0 +1,132 @@
+:root {
+  color-scheme: light dark;
+  --bg: #eff0f4;
+  --card: #fff;
+  --ink: #121f33;
+  --muted: #505562;
+  --line: #8b92a1;
+  --fill: #336ee5;
+  --on-fill: #fff;
+  --error: #b32624;
+  --error-bg: #fde8e8;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0a1321;
+    --card: #121f33;
+    --ink: #f7f9fc;
+    --muted: #b3bccb;
+    --line: #6d7d97;
+    --fill: #adceff;
+    --on-fill: #121f33;
+    --error: #ffb3b1;
+    --error-bg: #43201f;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  border-top: 6px solid var(--fill);
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    15px/1.5 Runda,
+    "Helvetica Neue",
+    Helvetica,
+    Arial,
+    sans-serif;
+}
+main {
+  width: 100%;
+  max-width: 410px;
+  padding: 34px;
+  border-radius: 8px;
+  background: var(--card);
+}
+.product {
+  margin: 0 0 22px;
+  font-size: 18px;
+  font-weight: 500;
+}
+h1 {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 400;
+  letter-spacing: -0.8px;
+}
+.intro {
+  margin: 4px 0 24px;
+  color: var(--muted);
+}
+.message {
+  margin: 0 0 20px;
+  padding: 10px 12px;
+  border-radius: 5px;
+  background: var(--error-bg);
+  color: var(--error);
+}
+label {
+  display: block;
+  margin: 0 0 5px;
+  font-size: 13px;
+  font-weight: 700;
+}
+input {
+  width: 100%;
+  height: 44px;
+  margin-bottom: 16px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.button {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 14px;
+  border: 1px solid var(--fill);
+  border-radius: 5px;
+  font: inherit;
+  font-weight: 500;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.primary {
+  background: var(--fill);
+  color: var(--on-fill);
+}
+.secondary {
+  background: transparent;
+  color: var(--ink);
+}
+:focus-visible {
+  outline: 3px solid var(--fill);
+  outline-offset: 2px;
+}
+.or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.or::before,
+.or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+  opacity: 0.5;
+}

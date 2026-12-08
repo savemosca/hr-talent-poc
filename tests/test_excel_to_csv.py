@@ -20,10 +20,10 @@ class ExcelToCsvTests(unittest.TestCase):
             self.assertEqual(converter.main([str(workbook), '--output', str(output)]), 0)
             with output.open(encoding='utf-8-sig', newline='') as handle:
                 rows = list(csv.DictReader(handle, delimiter=';'))
-            self.assertEqual(len(rows), 700)
-            self.assertEqual(len({row['id'] for row in rows}), 50)
-            self.assertEqual(rows[0]['current_date'], '2026-01-15')
-            self.assertTrue(rows[0]['history'].startswith('2023-01-15:'))
+            self.assertEqual(len(rows), 50)
+            self.assertEqual(len({row['Matricola'] for row in rows}), 50)
+            self.assertEqual(rows[0]['Data valutazione attuale'], '2026-01-15')
+            self.assertEqual(len(rows[0]), 55)
             with self.assertRaises(converter.ConversionError):
                 converter.main([str(workbook), '--output', str(output)])
         self.assertEqual(workbook.read_bytes(), original)
@@ -38,12 +38,37 @@ class ExcelToCsvTests(unittest.TestCase):
     def test_validation_rejects_invalid_score_or_missing_skill_type(self):
         header = list(converter.REQUIRED)
         row = ['P1', 'Example', 'Operator', 'Assembly', '3', '', '', '', 'soft',
-               'Teamwork', '2', '6', '1', '']
-        with self.assertRaisesRegex(converter.ConversionError, 'between 1 and 5'):
+               'Teamwork', '2', '5', '1', '']
+        with self.assertRaisesRegex(converter.ConversionError, 'between 1 and 4'):
             converter.normalize_rows([header, row], False)
         row[11] = '3'
         with self.assertRaisesRegex(converter.ConversionError, 'one soft skill and one hard skill'):
             converter.normalize_rows([header, row], False)
+
+    def test_employee_format_matches_dashboard_framework(self):
+        source = (ROOT / 'js' / 'framework.js').read_text(encoding='utf-8')
+        for title in converter.EMPLOYEE_COLUMNS + converter.SKILLS['Soft'] + converter.SKILLS['Hard'] + converter.EMPLOYEE_DATES:
+            self.assertIn(f'"{title}"', source)
+        self.assertEqual(len(converter.SCORE_COLUMNS), 40)
+
+    def test_employee_format_validation(self):
+        header = list(converter.EMPLOYEE_COLUMNS + converter.SCORE_COLUMNS)
+        row = ['Example', '30', 'Operator', 'C1', 'CC-1', 'Assembly', ''] + ['3'] * 40
+        self.assertTrue(converter.is_employee_format(header))
+        self.assertEqual(converter.normalize_employees([header, row], False)[2], 1)
+        with self.assertRaisesRegex(converter.ConversionError, 'Row 3: duplicate employee'):
+            converter.normalize_employees([header, row, row], False)
+        for value in ('5', '0', 'x'):
+            with self.subTest(value=value), self.assertRaisesRegex(converter.ConversionError, 'Row 2: Hard attuale'):
+                converter.normalize_employees([header, row[:-1] + [value]], False)
+        self.assertEqual(converter.normalize_employees([header, row[:-1] + ['']], False)[1][0][-1], '')
+        titles, data, _ = converter.normalize_employees(
+            [header + ['Cognome', 'Codice fiscale', 'Data valutazione attuale'], row + ['Rossi', 'SECRET', '15/01/2026']], False)
+        self.assertNotIn('Codice fiscale', titles)
+        self.assertNotIn('SECRET', data[0])
+        self.assertEqual(data[0][-2:], ['Rossi', '2026-01-15'])
+        with self.assertRaisesRegex(converter.ConversionError, 'Missing required columns: Hard attuale'):
+            converter.normalize_employees([header[:-1], row[:-1]], False)
 
     def test_missing_sheet_reports_clear_error(self):
         workbook = ROOT / 'outputs' / 'sample-data' / 'TalentFlow-sample-data.xlsx'

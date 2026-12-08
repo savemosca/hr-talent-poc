@@ -27,11 +27,6 @@ function render() {
   if (!dataset.some((p) => p.id === current)) current = dataset[0].id;
   saveView();
   updateViewVisibility();
-  document.querySelectorAll(".card").forEach((el) => {
-    el.classList.remove("updated");
-    void el.offsetWidth;
-    el.classList.add("updated");
-  });
   const p = localizePerson(dataset.find((p) => p.id === current) || dataset[0]);
   current = p.id;
   const profileKey = datasetRevision + ":" + current,
@@ -41,14 +36,17 @@ function render() {
     hard = p.skills.filter((s) => s.type === "hard");
   const s = average(soft),
     h = average(hard),
-    eligible = s >= 3.5 && h >= 3.5;
-  const fmt = (n) => (language === "en" ? n.toFixed(1) : n.toFixed(1).replace(".", ","));
+    assessed = isAssessed(p),
+    eligible = assessed && s >= THRESHOLD && h >= THRESHOLD,
+    assessedSoft = soft.filter((x) => x.current !== null);
+  const fmt = formatScore;
   $("person").innerHTML = dataset
     .map(
       (x) =>
         `<option value="${escapeHtml(x.id)}" ${x.id === p.id ? "selected" : ""}>${escapeHtml(x.name)} · ${escapeHtml(usingSample ? t(x.department) : x.department)}</option>`,
     )
     .join("");
+  for (const id of ["tick-x", "tick-y"]) $(id).textContent = fmt(THRESHOLD);
   $("matrix-current").textContent =
     (language === "en" ? "Selected person: " : "Persona selezionata: ") + p.name + (p.role ? " · " + p.role : "");
   $("profile-context-name").textContent = p.name;
@@ -56,39 +54,59 @@ function render() {
   $("name").textContent = p.name;
   $("role").textContent = p.role || (language === "en" ? "Role not provided" : "Ruolo non indicato");
   $("dept").textContent = p.department;
-  $("seniority").textContent = p.tenure_years
-    ? `${p.tenure_years} ${language === "en" ? "years of service" : "anni di anzianità"}`
-    : language === "en"
-      ? "Tenure not provided"
-      : "Anzianità non indicata";
+  const en = language === "en";
+  $("seniority").textContent = [
+    showPhotos && p.age && `${p.age} ${en ? "years old" : "anni"}`,
+    p.tenure_years && `${p.tenure_years} ${en ? "years of service" : "anni di anzianità"}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  $("organisation").textContent = [
+    p.level && `${en ? "Level" : "Livello"} ${p.level}`,
+    p.cost_center && `${en ? "Cost center" : "Centro di costo"} ${p.cost_center}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
   $("initials").textContent = p.name
     .split(/\s+/)
     .slice(0, 2)
     .map((n) => n[0])
     .join("")
     .toUpperCase();
-  $("initials").setAttribute("class", usingSample && showPhotos ? "portrait portrait--demo" : "portrait");
-  $("initials").setAttribute("style", usingSample && showPhotos ? portraitInlineStyle(p.id) : "");
+  $("initials").setAttribute("class", usingSample && showPhotos ? "portrait has-photo" : "portrait");
+  $("initials").setAttribute("style", usingSample && showPhotos ? portraitStyle(p.id) : "");
   $("current-role").textContent = p.role || "—";
   $("next-role").textContent = p.next_role || (language === "en" ? "To be defined" : "Da definire");
-  $("potential").textContent = eligible
-    ? language === "en"
-      ? "Explore further"
-      : "Da approfondire"
-    : language === "en"
-      ? "In development"
-      : "In sviluppo";
-  $("strengths").innerHTML = [...soft]
-    .sort((a, b) => b.current - a.current)
-    .slice(0, 3)
-    .map((x) => `<span class="chip">${escapeHtml(x.skill)} · ${fmt(x.current)}</span>`)
-    .join("");
-  $("radar").innerHTML = radar(soft, animateProfile);
+  const incomplete = en ? "Incomplete assessment" : "Valutazione incompleta";
+  $("potential").textContent = !assessed
+    ? incomplete
+    : eligible
+      ? en
+        ? "Explore further"
+        : "Da approfondire"
+      : en
+        ? "In development"
+        : "In sviluppo";
+  $("strengths").innerHTML =
+    [...assessedSoft]
+      .sort((a, b) => b.current - a.current)
+      .slice(0, 3)
+      .map((x) => `<span class="chip">${escapeHtml(x.skill)} · ${fmt(x.current)}</span>`)
+      .join("") || incomplete;
+  $("growth-areas").innerHTML =
+    [...assessedSoft]
+      .sort((a, b) => a.current - b.current)
+      .slice(0, 3)
+      .map((x) => `<span class="chip chip--outline">${escapeHtml(x.skill)} · ${fmt(x.current)}</span>`)
+      .join("") || incomplete;
+  $("radar").innerHTML = radar(soft);
   $("skill-list").innerHTML = soft
-    .map(
-      (x, i) =>
-        `<div class="skill-row"><span>${i + 1}. ${escapeHtml(x.skill)}</span><span><b>${fmt(x.current)}</b> / <em>${fmt(x.initial)}</em></span><div class="bar"><i class="${animateProfile ? "bar-fill--animate" : ""}" style="width:${x.current * 20}%;--bar-delay:${Math.min(i, 9) * 12}ms"></i></div></div>`,
-    )
+    .map((x, i) => {
+      const share = (score) => ((score ?? 0) / SCORE_MAX) * 100,
+        from = x.initial !== null && x.current ? x.initial / x.current : 0,
+        change = formatChange(x.initial, x.current);
+      return `<div class="skill-row" data-skill="${i}"><span>${i + 1}. ${escapeHtml(x.skill)} <small>${weightShare(x, soft)}</small></span><span><b>${fmt(x.current)}</b> / <em>${fmt(x.initial)}</em><span class="change">${change}</span></span><div class="bar"><i class="${animateProfile ? "bar-fill--animate" : ""}" style="width:${share(x.current)}%;--from:${from}"></i>${x.initial === null ? "" : `<span class="bar-start" style="left:${share(x.initial)}%"></span>`}</div></div>`;
+    })
     .join("");
   $("description").textContent =
     p.job_description || (language === "en" ? "No description available." : "Descrizione non disponibile.");
@@ -97,32 +115,42 @@ function render() {
       ? p.career_path.split("|")
       : [language === "en" ? "Career path to be defined" : "Percorso da definire"]
   )
-    .map((x) => `<div>${escapeHtml(x.trim())}</div>`)
-    .join("");
-  $("advice").innerHTML = [...soft]
-    .sort((a, b) => a.current - b.current)
-    .slice(0, 3)
-    .map(
-      (x) =>
-        `<div class="advice-item"><strong>${escapeHtml(x.skill)} · ${fmt(x.current)}/5</strong>${escapeHtml(x.development_action || (language === "en" ? "Agree a development activity with the manager." : "Definire un’attività di sviluppo con il responsabile."))}</div>`,
+    .map((x) => x.trim())
+    .map((x) =>
+      x === p.role
+        ? `<div class="is-current" aria-current="step">${escapeHtml(x)} <small>${en ? "Current role" : "Ruolo attuale"}</small></div>`
+        : x === p.next_role
+          ? `<div class="is-next">${escapeHtml(x)} <small>${en ? "Next step" : "Prossimo passo"}</small></div>`
+          : `<div>${escapeHtml(x)}</div>`,
     )
     .join("");
-  const scoreFormat = (n) => (language === "en" ? n.toFixed(2) : n.toFixed(2).replace(".", ","));
-  $("soft-score").textContent = scoreFormat(s);
-  $("hard-score").textContent = scoreFormat(h);
+  $("advice").innerHTML = !assessedSoft.length
+    ? `<p class="detail-empty">${en ? "Suggestions will be available after the first assessment." : "I suggerimenti saranno disponibili dopo la prima valutazione."}</p>`
+    : [...assessedSoft]
+        .sort((a, b) => a.current - b.current)
+        .slice(0, 3)
+        .map(
+          (x) =>
+            `<div class="advice-item"><strong>${escapeHtml(x.skill)} · ${fmt(x.current)}/${SCORE_MAX}</strong>${escapeHtml(x.development_action || (language === "en" ? "Agree a development activity with the manager." : "Definire un’attività di sviluppo con il responsabile."))}</div>`,
+        )
+        .join("");
+  $("soft-score").textContent = formatScore(s, 2);
+  $("hard-score").textContent = formatScore(h, 2);
   $("hard-list").innerHTML = hard
     .map(
       (x) =>
-        `<div class="hard-row"><span>${escapeHtml(x.skill)}</span><strong>${fmt(x.current)} / 5</strong><small>${language === "en" ? "Weight" : "Peso"} ${fmt(x.weight)}</small></div>`,
+        `<div class="hard-row"><span>${escapeHtml(x.skill)}</span><strong>${fmt(x.current)} / ${SCORE_MAX}</strong><small>${language === "en" ? "Weight" : "Peso"} ${weightShare(x, hard)}</small></div>`,
     )
     .join("");
-  $("matrix-status").textContent = eligible
-    ? language === "en"
-      ? "Area to explore"
-      : "Area da approfondire"
-    : language === "en"
-      ? "Skills to develop"
-      : "Competenze da sviluppare";
+  $("matrix-status").textContent = !assessed
+    ? incomplete
+    : eligible
+      ? en
+        ? "Area to explore"
+        : "Area da approfondire"
+      : en
+        ? "Skills to develop"
+        : "Competenze da sviluppare";
   {
     const last = p.skills
       .map((x) => x.current_date)
@@ -133,23 +161,59 @@ function render() {
   }
   $("ov-soft").textContent = $("soft-score").textContent;
   $("ov-hard").textContent = $("hard-score").textContent;
+  const growth = [
+    ["soft", average(soft, "initial"), s],
+    ["hard", average(hard, "initial"), h],
+  ];
+  for (const [type, from, to] of growth) {
+    const change = formatChange(from, to, 2);
+    $("ov-" + type + "-change").textContent =
+      change && `${change} ${en ? "since the first assessment" : "dalla prima valutazione"}`;
+  }
+  if (animateProfile)
+    animateGrowth((progress) => {
+      drawRadarGrowth(soft, progress);
+      for (const [type, from, to] of growth) {
+        if (to === null) continue;
+        const start = from ?? SCORE_MIN,
+          text = formatScore(start + (to - start) * progress, 2);
+        $("ov-" + type).textContent = text;
+        $(type + "-score").textContent = text;
+      }
+    });
+  else growthRun++;
   renderAdvanced(p);
   renderTeam(departments, p, fmt);
   const teamPeople = dataset.filter(
     (x) => (!teamDepartment || x.department === teamDepartment) && (!teamRole || x.role === teamRole),
   );
-  $("points").innerHTML = teamPeople
+  const plotted = teamPeople.filter(isAssessed),
+    missing = teamPeople.length - plotted.length,
+    focusable = (plotted.find((x) => x.id === p.id) || plotted[0])?.id;
+  $("matrix-missing").hidden = !missing;
+  $("matrix-missing").textContent = en
+    ? `Not in the matrix because the assessment is incomplete: ${missing}.`
+    : `Non presenti nella matrice perché la valutazione è incompleta: ${missing}.`;
+  // Dots that were not in the previous view fade in, so a filter change shows who was added.
+  const previousDots = new Set([...$("points").querySelectorAll("button")].map((b) => b.dataset.id));
+  $("points").innerHTML = plotted
     .map((x) => {
-      const xs = average(x.skills.filter((y) => y.type === "soft")),
-        ys = average(x.skills.filter((y) => y.type === "hard"));
-      return `<button type="button" tabindex="${x.id === p.id ? "0" : "-1"}" class="point role-${roleIndex(x.role)} ${x.id === p.id ? "selected" : ""} ${x.id === p.id && animateProfile ? "point--animate" : ""}" style="left:${((xs - 1) / 4) * 100}%;bottom:${((ys - 1) / 4) * 100}%" data-id="${escapeHtml(x.id)}" data-name="${escapeHtml(x.name)}" title="${escapeHtml(x.name)}: soft ${fmt(xs)}, hard ${fmt(ys)}" aria-label="${language === "en" ? "Select" : "Seleziona"} ${escapeHtml(x.name)}"></button>`;
+      const softAvg = average(x.skills.filter((y) => y.type === "soft")),
+        hardAvg = average(x.skills.filter((y) => y.type === "hard"));
+      return `<button type="button" tabindex="${x.id === focusable ? "0" : "-1"}" class="point ${teamRole ? "" : "role-" + roleIndex(x.role)} ${previousDots.has(x.id) ? "" : "point--enter"} ${x.id === p.id ? "selected" : ""} ${x.id === p.id && animateProfile ? "point--animate" : ""}" style="left:${scorePercent(hardAvg)}%;bottom:${scorePercent(softAvg)}%" data-id="${escapeHtml(x.id)}" data-name="${escapeHtml(x.name)}" title="${escapeHtml(x.name)}: soft ${fmt(softAvg)}, hard ${fmt(hardAvg)}" aria-label="${language === "en" ? "Select" : "Seleziona"} ${escapeHtml(x.name)}"></button>`;
     })
     .join("");
+  // A temporary dot travels from the initial to the current position of the selected person, then disappears.
+  if (animateProfile && assessed && plotted.some((x) => x.id === p.id) && growth.every(([, from]) => from !== null))
+    $("points").insertAdjacentHTML?.(
+      "beforeend",
+      `<span class="point-journey" aria-hidden="true" style="--from-x:${scorePercent(growth[1][1])}%;--from-y:${scorePercent(growth[0][1])}%;--to-x:${scorePercent(h)}%;--to-y:${scorePercent(s)}%"></span>`,
+    );
   $("team-list")
     .querySelectorAll(".team-row")
     .forEach((row) => {
       const mark = (on) => {
-        const pt = [...$("points").children].find((i) => i.dataset.id === row.dataset.person);
+        const pt = [...$("points").querySelectorAll("button")].find((i) => i.dataset.id === row.dataset.person);
         if (pt) pt.classList.toggle("point--hover", on);
       };
       row.onmouseenter = () => mark(true);
@@ -171,12 +235,13 @@ function render() {
     .forEach((b) => (b.onkeydown = (event) => moveMatrixFocus(b, event)));
   $("matrix-table").innerHTML = matrixTable(teamPeople, p.id, fmt);
 }
-// Plain-language name of the matrix area a person falls in (same 3.5 threshold as the chart).
+// Plain-language name of the matrix area a person falls in (same threshold as the chart).
 function matrixArea(soft, hard) {
   const en = language === "en";
-  if (soft >= 3.5 && hard >= 3.5) return en ? "Area to explore" : "Area da approfondire";
-  if (hard >= 3.5) return en ? "Develop" : "Da sviluppare";
-  if (soft >= 3.5) return en ? "Strong soft skills" : "Soft solide";
+  if (soft === null || hard === null) return en ? "Incomplete assessment" : "Valutazione incompleta";
+  if (soft >= THRESHOLD && hard >= THRESHOLD) return en ? "Area to explore" : "Area da approfondire";
+  if (hard >= THRESHOLD) return en ? "Develop" : "Da sviluppare";
+  if (soft >= THRESHOLD) return en ? "Strong soft skills" : "Soft solide";
   return en ? "Build the foundation" : "Base da costruire";
 }
 // Table equivalent of the chart, for screen readers and keyboard users.
@@ -241,8 +306,11 @@ function updateViewVisibility() {
   $("skills-insights").hidden = profileTab !== "skills";
   $("development-insights").hidden = profileTab !== "development";
 }
+let peopleScroll = 0;
 function setMainView(view) {
   if (!["people", "profile", "team", "data"].includes(view)) return;
+  if (mainView === "people" && typeof window !== "undefined") peopleScroll = window.scrollY;
+  const returning = view === "people" && mainView !== "people";
   mainView = view;
   if (view === "profile") profileUnlocked = true;
   if (view === "team" && !teamTouched && !teamRole && !teamDepartment) {
@@ -259,21 +327,36 @@ function setMainView(view) {
     teamDepartment = "";
     teamRole = "";
   }
-  if (view === "profile" && profileTab === "skills") lastAnimatedProfile = "";
-  render();
-  if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "auto" });
-  $(view + "-title").focus({ preventScroll: true });
+  if (view === "profile" || view === "team") lastAnimatedProfile = "";
+  withTransition(
+    () => {
+      render();
+      // Going back to the list returns to the same place instead of the top.
+      if (typeof window !== "undefined") window.scrollTo({ top: returning ? peopleScroll : 0, behavior: "auto" });
+      if (returning) linkPhoto(personRow(current));
+      $(view + "-title").focus({ preventScroll: true });
+    },
+    () => linkPhoto(null),
+  );
+}
+const personRow = (id) =>
+  [...$("people-list").querySelectorAll("[data-person]")].find((row) => row.dataset.person === id);
+// Links a list photo to the profile photo, so the browser moves one into the other.
+function linkPhoto(row) {
+  $("people-list")
+    .querySelectorAll(".directory-avatar")
+    .forEach((avatar) => (avatar.style.viewTransitionName = row?.contains(avatar) ? "person-photo" : ""));
 }
 function setProfileTab(tab, focus = false) {
   if (!["overview", "skills", "development"].includes(tab)) return;
   if (tab !== profileTab && tab === "skills") lastAnimatedProfile = "";
   profileTab = tab;
-  render();
-  if (focus) $("tab-" + tab).focus();
+  withTransition(() => {
+    render();
+    if (focus) $("tab-" + tab).focus();
+  });
 }
 function renderDirectory(people) {
-  const avgOf = (person, type) => average(person.skills.filter((x) => x.type === type));
-  const score = (n) => (language === "en" ? n.toFixed(1) : n.toFixed(1).replace(".", ","));
   const ordered = [...people].sort((a, b) => a.name.localeCompare(b.name));
   $("people-list").innerHTML = ordered
     .map((person) => {
@@ -283,24 +366,22 @@ function renderDirectory(people) {
         .filter(validDate)
         .sort()
         .at(-1);
-      const detail = lastDate
-        ? (language === "en" ? "Latest assessment: " : "Ultima valutazione: ") +
-          new Intl.DateTimeFormat(language === "en" ? "en-GB" : "it-IT", {
-            year: "numeric",
-            month: "short",
-            day: "2-digit",
-            timeZone: "UTC",
-          }).format(new Date(lastDate + "T00:00:00Z")) +
-          (isStale(lastDate) ? " · " + t("Valutazione datata") : "")
-        : p.id;
+      const detail = !isAssessed(person)
+        ? language === "en"
+          ? "Incomplete assessment"
+          : "Valutazione incompleta"
+        : lastDate
+          ? (language === "en" ? "Latest assessment: " : "Ultima valutazione: ") +
+            new Intl.DateTimeFormat(language === "en" ? "en-GB" : "it-IT", {
+              year: "numeric",
+              month: "short",
+              day: "2-digit",
+              timeZone: "UTC",
+            }).format(new Date(lastDate + "T00:00:00Z")) +
+            (isStale(lastDate) ? " · " + t("Valutazione datata") : "")
+          : p.id;
       const photoOn = usingSample && showPhotos;
-      const extraPortrait = photoOn && portraitTile(p.id) >= 50;
-      const portraitClass = photoOn
-        ? extraPortrait
-          ? " directory-avatar--demo-extra"
-          : " directory-avatar--demo"
-        : "";
-      return `<button type="button" class="directory-row" data-person="${escapeHtml(p.id)}"><span class="directory-person"><span class="directory-avatar${portraitClass}" aria-hidden="true"${photoOn ? ` style="${portraitPosition(p.id)}"` : ""}>${
+      return `<button type="button" class="directory-row" data-person="${escapeHtml(p.id)}"><span class="directory-person"><span class="directory-avatar${photoOn ? " has-photo" : ""}" aria-hidden="true"${photoOn ? ` style="${portraitStyle(p.id)}"` : ""}>${
         photoOn
           ? ""
           : escapeHtml(
@@ -311,7 +392,7 @@ function renderDirectory(people) {
                 .join("")
                 .toUpperCase(),
             )
-      }</span><span><strong>${escapeHtml(p.name)}</strong><small>${escapeHtml(detail)}</small></span></span><span class="directory-role">${escapeHtml(p.role || "—")}</span><span class="directory-dept">${escapeHtml(p.department)}</span><span class="directory-scores">${score(avgOf(person, "soft"))} / ${score(avgOf(person, "hard"))}</span><span class="directory-arrow" aria-hidden="true">→</span></button>`;
+      }</span><span><strong>${escapeHtml(p.name)}</strong><small>${escapeHtml(detail)}</small></span></span><span class="directory-role">${escapeHtml(p.role || "—")}</span><span class="directory-dept">${escapeHtml(p.department)}</span><span class="directory-scores">${formatScore(averageOf(person, "soft"))} / ${formatScore(averageOf(person, "hard"))}</span><span class="directory-arrow" aria-hidden="true">→</span></button>`;
     })
     .join("");
 }
@@ -381,7 +462,7 @@ function renderTeam(departments, selected, fmt) {
 function renderAdvanced(person) {
   const isEnglish = language === "en",
     tr = (it, en) => (isEnglish ? en : it),
-    format = (n) => (isEnglish ? Number(n).toFixed(1) : Number(n).toFixed(1).replace(".", ",")),
+    format = formatScore,
     safe = escapeHtml;
   const dated = (value) =>
     validDate(value)
@@ -393,29 +474,36 @@ function renderAdvanced(person) {
         }).format(new Date(value + "T00:00:00Z"))
       : tr("Non indicata", "Not provided");
   const withTargets = person.skills
-    .filter((skill) => skill.target !== "" && skill.target !== undefined)
+    .filter((skill) => skill.target !== "" && skill.target !== undefined && skill.current !== null)
     .sort((a, b) => b.target - b.current - (a.target - a.current));
   const gapRow = (skill) => {
     const gap = Math.max(0, skill.target - skill.current);
     return `<div class="detail-row"><strong>${safe(skill.skill)}</strong><span class="gap-value">${format(skill.current)} / ${format(skill.target)}</span><small>${gap > 0 ? tr("Divario", "Gap") + ": " + format(gap) : tr("Livello atteso raggiunto", "Target reached")} · ${skill.type === "soft" ? "Soft skill" : "Hard skill"}</small></div>`;
   };
+  // The employee format has no target levels: hide the comparison instead of showing an empty card.
+  $("gap-card").hidden = !withTargets.length;
   $("gap-content").innerHTML = withTargets.length
     ? `<p class="detail-meta"><strong>${tr("Ruolo di riferimento", "Reference role")}:</strong> ${safe(person.next_role || tr("Non indicato", "Not provided"))}</p><p class="detail-meta gap-legend">${tr("Attuale / livello atteso", "Current / target level")}</p>` +
       withTargets.slice(0, 5).map(gapRow).join("") +
       (withTargets.length > 5
         ? `<details class="more-gaps"><summary>${tr("Mostra tutte le competenze", "Show all skills")} (${withTargets.length})</summary>${withTargets.slice(5).map(gapRow).join("")}</details>`
         : "")
-    : `<p class="detail-empty">${tr("Livelli attesi non disponibili. Aggiungi la colonna target al CSV.", "Target levels are unavailable. Add the target column to the CSV.")}</p>`;
+    : "";
   const candidates = withTargets.length
     ? withTargets.filter((skill) => skill.current < skill.target)
-    : [...person.skills.filter((skill) => skill.type === "soft")].sort((a, b) => a.current - b.current);
+    : [...person.skills.filter((skill) => skill.type === "soft" && skill.current !== null)].sort(
+        (a, b) => a.current - b.current,
+      );
   const actions = candidates.slice(0, 3);
   const method = withTargets.length
     ? tr("Priorità basate sul divario dal livello atteso.", "Priorities based on the gap to the target.")
     : tr(
-        "Priorità basate sui punteggi soft più bassi; manca il livello atteso.",
-        "Priorities based on the lowest soft scores; target levels are missing.",
+        "Priorità basate sulle soft skill con il punteggio più basso.",
+        "Priorities based on the lowest soft-skill scores.",
       );
+  // Without targets, owners or dates the plan would only repeat the suggestions above.
+  $("plan-card").hidden =
+    !withTargets.length && !person.skills.some((skill) => skill.development_owner || skill.development_due);
   $("plan-content").innerHTML = actions.length
     ? `<p class="detail-meta">${method}</p>` +
       actions
@@ -424,7 +512,9 @@ function renderAdvanced(person) {
             `<div class="detail-row"><strong>${safe(skill.skill)}</strong><small>${safe(skill.development_action || tr("Azione da concordare.", "Action to be agreed."))}<br>${tr("Responsabile", "Owner")}: ${safe(skill.development_owner || tr("Da concordare", "To be agreed"))} · ${tr("Verifica", "Review")}: ${safe(dated(skill.development_due))}</small></div>`,
         )
         .join("")
-    : `<p class="detail-empty">${tr("Nessun divario registrato rispetto ai livelli attesi disponibili.", "No gap recorded against available target levels.")}</p>`;
+    : !withTargets.length
+      ? `<p class="detail-empty">${tr("Il piano sarà disponibile dopo la prima valutazione.", "The plan will be available after the first assessment.")}</p>`
+      : `<p class="detail-empty">${tr("Nessun divario registrato rispetto ai livelli attesi disponibili.", "No gap recorded against available target levels.")}</p>`;
   $("aspiration-content").innerHTML =
     `<div class="detail-row"><strong>${tr("Interesse espresso", "Expressed interest")}</strong><small>${safe(person.aspiration || tr("Non ancora raccolto.", "Not yet recorded."))}</small></div><div class="detail-row"><strong>${tr("Disponibilità", "Availability")}</strong><small>${safe(person.availability || tr("Non ancora raccolta.", "Not yet recorded."))}</small></div><div class="detail-row"><strong>${tr("Prossimo ruolo", "Next role")}</strong><small>${safe(person.next_role || tr("Da definire insieme.", "To be defined together."))}</small></div>`;
   const options = person.skills.map((skill) => ({ key: skill.type + ":" + skill.skill, skill }));
@@ -442,11 +532,11 @@ function renderAdvanced(person) {
         [skill.initial_date, skill.initial],
         [skill.current_date, skill.current],
       ]
-        .filter(([date]) => validDate(date))
+        .filter(([date, score]) => validDate(date) && score !== null)
         .map(([date, score]) => ({ date, score }))
         .sort((a, b) => a.date.localeCompare(b.date));
   const chart = points.length
-    ? `<div class="history-wrap"><div class="history-chart" role="img" aria-label="${tr("Storico valutazioni", "Assessment history")}: ${safe(points.map((point) => dated(point.date) + " " + format(point.score) + "/5").join(", "))}">${points.map((point) => `<div class="history-column"><strong>${format(point.score)}</strong><span class="history-bar" style="height:${point.score * 13}px"></span><time datetime="${safe(point.date)}">${safe(dated(point.date))}</time></div>`).join("")}</div></div>`
+    ? `<div class="history-wrap"><div class="history-chart" role="img" aria-label="${tr("Storico valutazioni", "Assessment history")}: ${safe(points.map((point) => dated(point.date) + " " + format(point.score) + "/" + SCORE_MAX).join(", "))}">${points.map((point) => `<div class="history-column"><strong>${format(point.score)}</strong><span class="history-bar" style="height:${(point.score / SCORE_MAX) * 65}px"></span><time datetime="${safe(point.date)}">${safe(dated(point.date))}</time></div>`).join("")}</div></div>`
     : `<p class="detail-empty">${tr("Nessuna valutazione datata disponibile.", "No dated assessments are available.")}</p>`;
   $("history-content").innerHTML =
     chart +

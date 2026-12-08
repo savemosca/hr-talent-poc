@@ -7,7 +7,7 @@ let language = preferredLanguage(),
 let historySkill = "",
   teamTouched = false,
   profileUnlocked = false;
-// Portraits can bias how scores are read, so people can hide them; the choice is a per-device preference.
+// Portraits and age can bias how scores are read, so people can hide them; the choice is a per-device preference.
 let showPhotos = true;
 try {
   showPhotos = localStorage.getItem("talentflow-photos") !== "off";
@@ -78,7 +78,15 @@ function updateNotice() {
         : language === "en"
           ? ". Browser storage is unavailable; refresh will clear the imported data."
           : ". L’archiviazione del browser non è disponibile; un refresh cancellerà i dati importati.");
-  $("notice").textContent = message;
+  const incomplete = dataset.filter((p) => !isAssessed(p)).length;
+  $("notice").textContent = usingSample
+    ? message
+    : `${message} ${dataset.length} ${language === "en" ? "people" : "persone"}${
+        incomplete
+          ? `, ${incomplete} ${language === "en" ? "with an incomplete assessment" : "con valutazione incompleta"}`
+          : ""
+      }.`;
+  $("open-people").hidden = usingSample;
   $("dataset-label").textContent = usingSample
     ? language === "en"
       ? "Demo data"
@@ -104,7 +112,10 @@ function saveView() {
   } catch {}
 }
 function localizePerson(p) {
-  if (language !== "en" || !usingSample) return p;
+  if (language !== "en") return p;
+  // Suggested actions can come from the built-in framework, so they are translated for imported files too.
+  if (!usingSample)
+    return { ...p, skills: p.skills.map((s) => ({ ...s, development_action: t(s.development_action) })) };
   return {
     ...p,
     aspiration: t(p.aspiration),
@@ -124,7 +135,8 @@ function localizePerson(p) {
     })),
   };
 }
-let dataset = loadData([headers, ...sampleRows()]);
+// The demonstration uses the employee format, so it shows exactly what an imported file can show.
+let dataset = loadData([employeeHeaders, ...sampleEmployeeRows()]);
 let current = dataset[0].id,
   selectedDepartment = "",
   searchTerm = "",
@@ -137,8 +149,8 @@ let current = dataset[0].id,
 const $ = (id) => document.getElementById(id);
 try {
   const saved = JSON.parse(sessionStorage.getItem("talentflow-import") || "null");
-  if (saved && typeof saved.csv === "string" && typeof saved.name === "string") {
-    dataset = loadData(parseCSV(saved.csv));
+  if (saved && Array.isArray(saved.rows) && typeof saved.name === "string") {
+    dataset = loadData(saved.rows);
     usingSample = false;
     importedFilename = saved.name;
     current = dataset[0].id;

@@ -22,7 +22,7 @@ const translations = {
   "SOFT SKILL PIÙ ALTE": "HIGHEST SOFT SKILLS",
   "Ogni percorso inizia dal riconoscere il potenziale.": "Every journey starts with recognizing potential.",
   "EVOLUZIONE DELLE COMPETENZE": "SKILLS OVER TIME",
-  "SCALA 1–5": "SCALE 1–5",
+  "SCALA 1–4": "SCALE 1–4",
   "Soft skill nel tempo": "Soft skills over time",
   "Un confronto tra la valutazione iniziale e quella attuale.": "Compare the initial and current assessments.",
   "Valutazione attuale": "Current assessment",
@@ -46,8 +46,8 @@ const translations = {
   "BASE DA COSTRUIRE": "BUILD THE FOUNDATION",
   "SOFT SOLIDE": "STRONG SOFT SKILLS",
   "SOFT SKILL": "SOFT SKILLS",
-  "Soglia indicativa: 3,5 su entrambi gli assi. Il risultato supporta il confronto, non sostituisce la valutazione HR.":
-    "Indicative threshold: 3.5 on both axes. This supports discussion and does not replace HR assessment.",
+  "Soglia indicativa: 2,5 su entrambi gli assi. Il risultato supporta il confronto, non sostituisce la valutazione HR.":
+    "Indicative threshold: 2.5 on both axes. This supports discussion and does not replace HR assessment.",
   "PROGETTO DIMOSTRATIVO": "DEMONSTRATION PROJECT",
   "Le valutazioni richiedono sempre una revisione umana.": "Assessments always require human review.",
   WORKSPACE: "WORKSPACE",
@@ -57,7 +57,7 @@ const translations = {
   "insieme alle persone.": "with people.",
   "Una nuova prospettiva per lo sviluppo in produzione.": "A new perspective on development in manufacturing.",
   "PROGETTO PILOTA": "PILOT PROJECT",
-  "su 5 · media ponderata": "out of 5 · weighted average",
+  "su 4 · media ponderata": "out of 4 · weighted average",
   "Vai al contenuto": "Skip to content",
   "CERCA UNA PERSONA": "SEARCH PEOPLE",
   REPARTO: "DEPARTMENT",
@@ -65,45 +65,18 @@ const translations = {
   "Modifica la ricerca o seleziona un altro reparto.": "Change your search or select another department.",
   "Cancella filtri": "Clear filters",
   "Dettaglio hard skill": "Hard skills breakdown",
-  Produzione: "Production",
-  Confezionamento: "Packaging",
   Manutenzione: "Maintenance",
-  Qualità: "Quality",
   "Logistica interna": "Internal logistics",
   Operatore: "Operator",
-  Operatrice: "Operator",
-  "Operatore senior": "Senior operator",
-  "Operatrice senior": "Senior operator",
-  "Operatore di linea": "Line operator",
-  "Operatrice di linea": "Line operator",
   "Operatore logistico": "Logistics operator",
   "Operatore junior": "Junior operator",
-  "Tecnico junior": "Junior technician",
   Tecnico: "Technician",
-  "Tecnico di reparto": "Department technician",
-  "Addetto manutenzione": "Maintenance technician",
-  "Addetta controllo qualità": "Quality control operator",
-  "Addetta qualità": "Quality operator",
-  "Specialista qualità": "Quality specialist",
-  "Responsabile qualità": "Quality manager",
   "Coordinatore manutenzione": "Maintenance coordinator",
   "Team leader logistico": "Logistics team leader",
   "Capo linea": "Line supervisor",
   "Capo reparto": "Department supervisor",
   Leadership: "Leadership",
-  Comunicazione: "Communication",
-  "Lavoro di squadra": "Teamwork",
-  "Problem solving": "Problem solving",
-  "Capacità decisionale": "Decision making",
   Responsabilità: "Accountability",
-  "Attenzione alla sicurezza": "Safety awareness",
-  "Orientamento alla qualità": "Quality mindset",
-  Adattabilità: "Adaptability",
-  "Gestione dei conflitti": "Conflict management",
-  "Conduzione impianti": "Equipment operation",
-  "Controllo qualità": "Quality control",
-  "Procedure di sicurezza": "Safety procedures",
-  "Manutenzione di base": "Basic maintenance",
   "Affiancare un team leader e coordinare una breve riunione di reparto.":
     "Shadow a team leader and lead a short team meeting.",
   "Allenare passaggi di consegna chiari e chiedere feedback ai colleghi.":
@@ -115,45 +88,15 @@ const translations = {
     "Discuss practical cases with the manager and explain decisions.",
   "Concordare un obiettivo misurabile e verificarne periodicamente i risultati.":
     "Agree on a measurable goal and review progress regularly.",
-  "Ripassare le procedure e partecipare a un confronto sui rischi di reparto.":
-    "Review procedures and discuss department risks.",
-  "Rivedere una non conformità e proporre un’azione correttiva.":
-    "Review a nonconformity and propose a corrective action.",
   "Svolgere un affiancamento su una diversa postazione.": "Shadow a colleague at a different workstation.",
   "Esercitare ascolto attivo e confronto costruttivo con un tutor.":
     "Practice active listening and constructive discussion with a mentor.",
+  "Chiedere un riscontro a un collega dopo una situazione impegnativa e rifletterne con un tutor.":
+    "Ask a colleague for feedback after a demanding situation and reflect on it with a mentor.",
+  "Partecipare a un incontro con un altro reparto per conoscerne processi e priorità.":
+    "Join a meeting with another department to learn about its processes and priorities.",
   "Concordare con il responsabile formazione pratica e verifica sul campo.":
     "Agree on practical training and an on-the-job review with the manager.",
-  "Assemblaggio e controllo dei componenti; verifica degli standard di qualità; supporto al team e rispetto delle procedure.":
-    "Assemble and inspect components, check quality standards, support the team and follow procedures.",
-  "Conduzione della linea, controllo visivo e registrazione delle anomalie.":
-    "Operate the line, perform visual checks and record anomalies.",
-  "Preparazione degli impianti, controlli di processo e affiancamento ai colleghi.":
-    "Prepare equipment, perform process checks and support colleagues.",
-  "Confezionamento, verifica delle etichette e segnalazione delle non conformità.":
-    "Package products, verify labels and report nonconformities.",
-  "Conduzione delle macchine e controlli di processo secondo le istruzioni operative.":
-    "Operate machines and perform process checks according to work instructions.",
-  "Controllo dei lotti, cambio formato e affiancamento dei nuovi colleghi.":
-    "Check batches, change formats and support new colleagues.",
-  "Diagnostica di primo livello e supporto agli interventi programmati sugli impianti.":
-    "Perform first-level diagnostics and support scheduled equipment maintenance.",
-  "Verifica delle specifiche, registrazione dei controlli e gestione delle non conformità.":
-    "Verify specifications, record checks and handle nonconformities.",
-  "Preparazione dei materiali, avvio macchina e segnalazione delle anomalie.":
-    "Prepare materials, start machines and report anomalies.",
-  "Coordinamento del cambio turno, controllo delle etichette e supporto alla formazione.":
-    "Coordinate shift handovers, check labels and support training.",
-  "Monitoraggio dei parametri di processo e rilevazione delle anomalie di produzione.":
-    "Monitor process parameters and identify production anomalies.",
-  "Movimentazione dei materiali, approvvigionamento delle linee e controllo delle scorte.":
-    "Move materials, supply production lines and check inventory.",
-  "Gestione delle postazioni critiche e affiancamento degli operatori durante il turno.":
-    "Manage critical workstations and support operators during the shift.",
-  "Controlli preventivi, analisi dei guasti e collaborazione con la produzione.":
-    "Perform preventive checks, analyze failures and work with production.",
-  "Campionamento dei prodotti, controlli documentali e segnalazione degli scostamenti.":
-    "Sample products, check documentation and report deviations.",
 };
 Object.assign(translations, {
   Assemblaggio: "Assembly",
@@ -171,19 +114,6 @@ Object.assign(translations, {
   "Responsabile manutenzione": "Maintenance manager",
   "Operatore logistico esperto": "Experienced logistics operator",
   "Responsabile logistica": "Logistics manager",
-  "Lettura schemi tecnici": "Technical drawing interpretation",
-  "Assemblaggio componenti": "Component assembly",
-  "Controlli di processo": "Process checks",
-  "Test funzionali": "Functional testing",
-  "Documentazione dei test": "Test documentation",
-  "Tecniche di saldatura": "Welding techniques",
-  "Controllo visivo": "Visual inspection",
-  "Diagnostica impianti": "Equipment diagnostics",
-  "Manutenzione preventiva": "Preventive maintenance",
-  "Ricerca guasti": "Troubleshooting",
-  "Gestione materiali": "Materials handling",
-  "Tracciabilità dei lotti": "Batch traceability",
-  "Controllo delle scorte": "Inventory control",
   "Assemblaggio di componenti industriali, uso delle istruzioni operative e controllo delle anomalie.":
     "Assemble industrial components, follow work instructions and check for anomalies.",
   "Esecuzione dei test funzionali, registrazione dei risultati e segnalazione delle anomalie.":
@@ -235,23 +165,22 @@ Object.assign(translations, {
   "Disponibilità da discutere durante il colloquio.": "Availability to be discussed during the interview.",
 });
 Object.assign(translations, {
-  "La soglia è 3,5 su una scala da 1 a 5: per questo i quadranti non hanno la stessa dimensione.":
-    "The threshold is 3.5 on a 1–5 scale, so the quadrants are not the same size.",
+  "Gli assi si incrociano a 2,5, il punto centrale della scala da 1 a 4.":
+    "The axes cross at 2.5, the midpoint of the 1–4 scale.",
   "Valutazione datata: l’ultima risale a più di 12 mesi fa. Verificarla prima di usarla in un colloquio.":
     "Outdated assessment: the latest is more than 12 months old. Check it before using it in a conversation.",
   "Valutazione datata": "Outdated assessment",
+  "Metriche delle soft skill": "Soft-skill metrics",
   "Come leggere i punteggi": "How to read the scores",
   "1 · Base": "1 · Basic",
   "2 · In sviluppo": "2 · Developing",
   "3 · Autonomo": "3 · Independent",
-  "4 · Avanzato": "4 · Advanced",
-  "5 · Riferimento": "5 · Reference",
+  "4 · Riferimento": "4 · Reference",
   "Conosce l’attività, ma ha bisogno di supervisione continua.": "Knows the task but needs continuous supervision.",
   "Svolge compiti semplici, con supporto frequente.": "Performs simple tasks with frequent support.",
   "Lavora in autonomia in condizioni normali.": "Works independently in normal conditions.",
-  "Gestisce anche situazioni insolite e aiuta i colleghi.": "Handles unusual situations and helps colleagues.",
-  "È un punto di riferimento e trasferisce la competenza ad altri.":
-    "Is a reference point and passes the skill on to others.",
+  "Gestisce anche situazioni insolite e trasferisce la competenza ad altri.":
+    "Handles unusual situations and passes the skill on to others.",
   "Descrittori illustrativi: vanno validati con HR e responsabili di produzione.":
     "Illustrative descriptors: to be validated with HR and production managers.",
 });
@@ -289,9 +218,10 @@ Object.assign(translations, {
     "Manage the file used by the dashboard, directly on your computer.",
   "FILE CORRENTE": "CURRENT FILE",
   "Importa i dati": "Import data",
-  "Esporta il foglio Data come CSV UTF-8 e selezionalo qui.": "Export the Data sheet as UTF-8 CSV and select it here.",
-  "Su Windows puoi usare anche Convert-Excel.bat, incluso nel progetto; richiede Python 3.":
-    "On Windows, you can also use Convert-Excel.bat included in the project; Python 3 is required.",
+  "Seleziona il CSV esportato dal gestionale del personale, con una riga per dipendente. Le colonne non previste vengono ignorate.":
+    "Select the CSV exported from the HR software, with one row per employee. Columns that are not needed are ignored.",
+  "Se l’export è in Excel, salvalo come CSV oppure, su Windows, usa Convert-Excel.bat (richiede Python 3).":
+    "If the export is an Excel file, save it as CSV or, on Windows, use Convert-Excel.bat (Python 3 is required).",
   "PER INIZIARE": "GET STARTED",
   "Modello e istruzioni": "Template and instructions",
   "Usa i dati dimostrativi come base per preparare il tuo file.":
@@ -300,14 +230,22 @@ Object.assign(translations, {
   "PROFILO INDIVIDUALE": "INDIVIDUAL PROFILE",
   Persone: "People",
   "Disponibili nelle schede Competenze e Sviluppo.": "Available in the Skills and Development tabs.",
-  "Per confronti più significativi, seleziona uno stesso ruolo: le competenze e i pesi possono variare.":
-    "For more meaningful comparisons, select the same role: skills and weights may vary.",
+  "Per confronti più significativi, seleziona uno stesso ruolo: competenze e pesi sono uguali per tutti, ma la loro rilevanza può cambiare.":
+    "For more meaningful comparisons, select the same role: skills and weights are the same for everyone, but their relevance may differ.",
 });
 
 Object.assign(translations, {
-  "Mostra le foto": "Show photos",
-  "Le foto possono influenzare la lettura dei punteggi: durante le discussioni su crescita e promozioni conviene nasconderle.":
-    "Photos can influence how scores are read: hide them during discussions about growth and promotion.",
+  "Mostra foto ed età": "Show photos and age",
+  "Foto ed età possono influenzare la lettura dei punteggi: durante le discussioni su crescita e promozioni conviene nasconderle.":
+    "Photos and age can influence how scores are read: hide them during discussions about growth and promotion.",
+});
+
+Object.assign(translations, {
+  Esci: "Sign out",
+  "Aree di sviluppo": "Areas to develop",
+  "SOFT SKILL PIÙ BASSE": "LOWEST SOFT SKILLS",
+  "Trascina qui il file CSV oppure selezionalo dal PC.": "Drag the CSV file here or select it from your computer.",
+  "Vedi le persone": "View people",
 });
 
 Object.assign(translations, {

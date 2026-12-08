@@ -1,405 +1,166 @@
 "use strict";
-// Fictional sample dataset and CSV headers.
-const softNames = [
-  "Leadership",
-  "Comunicazione",
-  "Lavoro di squadra",
-  "Problem solving",
-  "Capacità decisionale",
-  "Responsabilità",
-  "Attenzione alla sicurezza",
-  "Orientamento alla qualità",
-  "Adattabilità",
-  "Gestione dei conflitti",
+// Fictional sample dataset, as [name, years of service]. Role, scores and other details are derived below.
+const samplePeople = [
+  ["Marco Bianchi", 8],
+  ["Giulia Conti", 5],
+  ["Luca Ferrari", 7],
+  ["Sara Moretti", 3],
+  ["Andrea Rossi", 4],
+  ["Amina Benali", 6],
+  ["Daniel Kowalski", 9],
+  ["Elena Romano", 6],
+  ["Ravi Patel", 2],
+  ["Sofia Hernández", 7],
+  ["Mei Chen", 4],
+  ["Omar Diallo", 3],
+  ["Francesca Greco", 10],
+  ["Alex Morgan", 5],
+  ["Nadia Popescu", 3],
+  ["Valentina Serra", 2],
+  ["Youssef Amrani", 5],
+  ["Chiara Lombardi", 8],
+  ["Anna Müller", 11],
+  ["Pietro Marini", 14],
+  ["Fatima Zahra", 4],
+  ["Mateusz Nowak", 7],
+  ["Beatrice Ricci", 10],
+  ["Samuel Okoro", 13],
+  ["Laura Moretti", 3],
+  ["Emil Johansson", 6],
+  ["Sofia Rinaldi", 9],
+  ["Priya Sharma", 12],
+  ["Alessandro Fontana", 2],
+  ["Marta Colombo", 5],
+  ["David Williams", 8],
+  ["Ibrahim Hassan", 11],
+  ["Claudia Villa", 14],
+  ["Nina Petrova", 4],
+  ["Filippo Gallo", 7],
+  ["Grace Mensah", 10],
+  ["Tomás Silva", 13],
+  ["Aisha Khan", 3],
+  ["Federico De Luca", 6],
+  ["Maya Rodriguez", 9],
+  ["Stefano Caruso", 12],
+  ["Leila Haddad", 2],
+  ["Thomas Dubois", 5],
+  ["Giorgia Riva", 8],
+  ["Andrei Ionescu", 11],
+  ["Isabella Costa", 14],
+  ["Hugo Ferreira", 4],
+  ["Sara Esposito", 7],
+  ["Keiko Tanaka", 10],
+  ["Marco Mancini", 13],
 ];
-const hardNames = ["Conduzione impianti", "Controllo qualità", "Procedure di sicurezza", "Manutenzione di base"];
-const people = [
-  [
-    "P001",
-    "Marco Bianchi",
-    "Operatore senior",
-    "Produzione",
-    "8",
-    "Assemblaggio e controllo dei componenti; verifica degli standard di qualità; supporto al team e rispetto delle procedure.",
-    "Operatore|Operatore senior|Team leader|Capo linea",
-    "Team leader",
-    [4.2, 4, 4.5, 4, 3.8, 4.2, 4.6, 4.3, 3.9, 3.6],
-    [4.2, 4.3, 4.7, 3.8],
-  ],
-  [
-    "P002",
-    "Giulia Conti",
-    "Operatrice di linea",
-    "Produzione",
-    "5",
-    "Conduzione della linea, controllo visivo e registrazione delle anomalie.",
-    "Operatrice|Operatrice senior|Team leader|Capo linea",
-    "Operatrice senior",
-    [3.4, 4.3, 4.5, 3.6, 3.2, 4, 4.5, 4.3, 4.1, 3.3],
-    [3.8, 4.2, 4.5, 3.2],
-  ],
-  [
-    "P003",
-    "Luca Ferrari",
-    "Operatore senior",
-    "Produzione",
-    "7",
-    "Preparazione degli impianti, controlli di processo e affiancamento ai colleghi.",
-    "Operatore|Operatore senior|Team leader|Capo linea",
-    "Team leader",
-    [3.8, 3.7, 4.1, 4, 3.7, 4, 4.4, 4.2, 3.9, 3.4],
-    [4.3, 4, 4.4, 4.1],
-  ],
-  [
-    "P004",
-    "Sara Moretti",
-    "Operatrice",
-    "Confezionamento",
-    "3",
-    "Confezionamento, verifica delle etichette e segnalazione delle non conformità.",
-    "Operatrice|Operatrice senior|Team leader|Capo reparto",
-    "Operatrice senior",
-    [3, 3.6, 4, 3.4, 3, 3.7, 4.3, 4.1, 4, 3.2],
-    [3.2, 3.9, 4.2, 2.8],
-  ],
-  [
-    "P005",
-    "Andrea Rossi",
-    "Operatore",
-    "Produzione",
-    "4",
-    "Conduzione delle macchine e controlli di processo secondo le istruzioni operative.",
-    "Operatore|Operatore senior|Team leader|Capo linea",
-    "Operatore senior",
-    [3.2, 3.4, 3.7, 3.5, 3.1, 3.6, 4.1, 3.8, 3.5, 3],
-    [3.8, 3.7, 4.1, 3.3],
-  ],
-  [
-    "P006",
-    "Amina Benali",
-    "Operatrice senior",
-    "Confezionamento",
-    "6",
-    "Controllo dei lotti, cambio formato e affiancamento dei nuovi colleghi.",
-    "Operatrice|Operatrice senior|Team leader|Capo reparto",
-    "Team leader",
-    [4.1, 4.4, 4.6, 3.9, 3.8, 4.4, 4.7, 4.5, 4.2, 4],
-    [4.2, 4.5, 4.6, 3.5],
-  ],
-  [
-    "P007",
-    "Daniel Kowalski",
-    "Addetto manutenzione",
-    "Manutenzione",
-    "9",
-    "Diagnostica di primo livello e supporto agli interventi programmati sugli impianti.",
-    "Tecnico junior|Tecnico|Coordinatore manutenzione",
-    "Coordinatore manutenzione",
-    [3.5, 3.4, 3.9, 4.5, 4, 4.3, 4.6, 4.2, 3.8, 3.3],
-    [4.7, 4.1, 4.7, 4.8],
-  ],
-  [
-    "P008",
-    "Elena Romano",
-    "Addetta controllo qualità",
-    "Qualità",
-    "6",
-    "Verifica delle specifiche, registrazione dei controlli e gestione delle non conformità.",
-    "Addetta qualità|Specialista qualità|Responsabile qualità",
-    "Specialista qualità",
-    [3.6, 4.2, 4.1, 4.3, 3.8, 4.5, 4.5, 4.9, 4, 3.7],
-    [3.6, 4.8, 4.5, 3.1],
-  ],
-  [
-    "P009",
-    "Ravi Patel",
-    "Operatore di linea",
-    "Produzione",
-    "2",
-    "Preparazione dei materiali, avvio macchina e segnalazione delle anomalie.",
-    "Operatore|Operatore senior|Team leader|Capo linea",
-    "Operatore senior",
-    [2.9, 3.3, 3.8, 3.5, 3, 3.6, 4.2, 3.8, 4.1, 3.1],
-    [3.3, 3.5, 4.1, 3],
-  ],
-  [
-    "P010",
-    "Sofia Hernández",
-    "Operatrice senior",
-    "Confezionamento",
-    "7",
-    "Coordinamento del cambio turno, controllo delle etichette e supporto alla formazione.",
-    "Operatrice|Operatrice senior|Team leader|Capo reparto",
-    "Team leader",
-    [4.3, 4.5, 4.6, 4.1, 4, 4.4, 4.7, 4.5, 4.4, 4.1],
-    [4.1, 4.4, 4.6, 3.7],
-  ],
-  [
-    "P011",
-    "Mei Chen",
-    "Operatrice di linea",
-    "Produzione",
-    "4",
-    "Monitoraggio dei parametri di processo e rilevazione delle anomalie di produzione.",
-    "Operatrice|Operatrice senior|Team leader|Capo linea",
-    "Operatrice senior",
-    [3.1, 3.6, 4, 4.2, 3.4, 4, 4.4, 4.5, 4, 3.2],
-    [4.2, 4.4, 4.5, 3.7],
-  ],
-  [
-    "P012",
-    "Omar Diallo",
-    "Operatore",
-    "Logistica interna",
-    "3",
-    "Movimentazione dei materiali, approvvigionamento delle linee e controllo delle scorte.",
-    "Operatore logistico|Operatore senior|Team leader logistico",
-    "Operatore senior",
-    [3.3, 4, 4.4, 3.5, 3.2, 4.1, 4.6, 3.8, 4.3, 3.7],
-    [3.5, 3.6, 4.5, 3.2],
-  ],
-  [
-    "P013",
-    "Francesca Greco",
-    "Operatrice senior",
-    "Produzione",
-    "10",
-    "Gestione delle postazioni critiche e affiancamento degli operatori durante il turno.",
-    "Operatrice|Operatrice senior|Team leader|Capo linea",
-    "Team leader",
-    [4.5, 4.4, 4.6, 4.3, 4.2, 4.5, 4.8, 4.6, 4.3, 4.2],
-    [4.5, 4.6, 4.8, 4.1],
-  ],
-  [
-    "P014",
-    "Alex Morgan",
-    "Tecnico di reparto",
-    "Manutenzione",
-    "5",
-    "Controlli preventivi, analisi dei guasti e collaborazione con la produzione.",
-    "Tecnico junior|Tecnico|Coordinatore manutenzione",
-    "Coordinatore manutenzione",
-    [3.2, 3.7, 4, 4.2, 3.6, 4.1, 4.5, 4, 4.1, 3.5],
-    [4.4, 3.9, 4.6, 4.5],
-  ],
-  [
-    "P015",
-    "Nadia Popescu",
-    "Addetta controllo qualità",
-    "Qualità",
-    "3",
-    "Campionamento dei prodotti, controlli documentali e segnalazione degli scostamenti.",
-    "Addetta qualità|Specialista qualità|Responsabile qualità",
-    "Specialista qualità",
-    [3.1, 3.8, 4.2, 3.9, 3.4, 4.2, 4.5, 4.7, 4, 3.5],
-    [3.3, 4.5, 4.5, 2.9],
-  ],
-];
-const additionalNames = [
-  "Valentina Serra",
-  "Youssef Amrani",
-  "Chiara Lombardi",
-  "Anna Müller",
-  "Pietro Marini",
-  "Fatima Zahra",
-  "Mateusz Nowak",
-  "Beatrice Ricci",
-  "Samuel Okoro",
-  "Laura Moretti",
-  "Emil Johansson",
-  "Sofia Rinaldi",
-  "Priya Sharma",
-  "Alessandro Fontana",
-  "Marta Colombo",
-  "David Williams",
-  "Ibrahim Hassan",
-  "Claudia Villa",
-  "Nina Petrova",
-  "Filippo Gallo",
-  "Grace Mensah",
-  "Tomás Silva",
-  "Aisha Khan",
-  "Federico De Luca",
-  "Maya Rodriguez",
-  "Stefano Caruso",
-  "Leila Haddad",
-  "Thomas Dubois",
-  "Giorgia Riva",
-  "Andrei Ionescu",
-  "Isabella Costa",
-  "Hugo Ferreira",
-  "Sara Esposito",
-  "Keiko Tanaka",
-  "Marco Mancini",
-];
-additionalNames.forEach((name, index) => {
-  const source = people[(index * 7 + 3) % 15];
-  const variation = ((index % 7) - 3) * 0.12;
-  const scores = (values) =>
-    values.map((v, i) =>
-      Math.max(1, Math.min(5, Math.round((v + variation + (((i + index) % 3) - 1) * 0.1) * 10) / 10)),
-    );
-  people.push([
-    `P${String(index + 16).padStart(3, "0")}`,
-    name,
-    source[2],
-    source[3],
-    String(2 + ((index * 3) % 13)),
-    ...source.slice(5, 8),
-    scores(source[8]),
-    scores(source[9]),
-  ]);
-});
-// Fictional factory archetypes, informed by publicly described Siemens manufacturing work.
+// Fictional, generic factory roles.
 const roleProfiles = [
   {
     role: "Operatore assemblaggio",
     department: "Assemblaggio",
+    costCenter: "CC-1100",
     description: "Assemblaggio di componenti industriali, uso delle istruzioni operative e controllo delle anomalie.",
     path: "Operatore assemblaggio|Operatore esperto|Team leader|Capo linea",
     next: "Operatore esperto",
-    hard: ["Lettura schemi tecnici", "Assemblaggio componenti", "Controlli di processo", "Procedure di sicurezza"],
-    weights: [1.2, 1.6, 1.2, 1.5],
   },
   {
     role: "Addetto collaudo funzionale",
     department: "Collaudo",
+    costCenter: "CC-1200",
     description: "Esecuzione dei test funzionali, registrazione dei risultati e segnalazione delle anomalie.",
     path: "Addetto collaudo funzionale|Addetto collaudo esperto|Team leader|Responsabile collaudo",
     next: "Addetto collaudo esperto",
-    hard: ["Lettura schemi tecnici", "Test funzionali", "Documentazione dei test", "Procedure di sicurezza"],
-    weights: [1.3, 1.7, 1.2, 1.5],
   },
   {
     role: "Saldatore industriale",
     department: "Saldatura",
+    costCenter: "CC-1300",
     description: "Preparazione dei componenti, saldatura e controllo visivo nel rispetto delle procedure.",
     path: "Saldatore industriale|Saldatore esperto|Team leader|Capo reparto",
     next: "Saldatore esperto",
-    hard: ["Lettura schemi tecnici", "Tecniche di saldatura", "Controllo visivo", "Procedure di sicurezza"],
-    weights: [1.2, 1.7, 1.3, 1.5],
   },
   {
     role: "Tecnico manutenzione",
     department: "Manutenzione",
+    costCenter: "CC-2100",
     description: "Controlli preventivi, diagnostica di primo livello e supporto agli interventi sugli impianti.",
     path: "Tecnico manutenzione|Tecnico esperto|Coordinatore manutenzione|Responsabile manutenzione",
     next: "Tecnico esperto",
-    hard: ["Diagnostica impianti", "Manutenzione preventiva", "Ricerca guasti", "Procedure di sicurezza"],
-    weights: [1.5, 1.4, 1.5, 1.6],
   },
   {
     role: "Operatore logistico",
     department: "Logistica interna",
+    costCenter: "CC-3100",
     description: "Movimentazione dei materiali, approvvigionamento delle postazioni e controllo delle scorte.",
     path: "Operatore logistico|Operatore logistico esperto|Team leader logistico|Responsabile logistica",
     next: "Operatore logistico esperto",
-    hard: ["Gestione materiali", "Tracciabilità dei lotti", "Controllo delle scorte", "Procedure di sicurezza"],
-    weights: [1.4, 1.5, 1.3, 1.5],
   },
 ];
-const softLevels = [2.1, 2.5, 2.8, 3.1, 3.3, 3.5, 3.8, 4.1, 4.4, 4.7];
-const hardLevels = [4.3, 2.2, 3.8, 2.6, 4.5, 3.1, 2.1, 4.1, 2.9, 4.6];
-const clampScore = (value) => Math.max(1, Math.min(5, Math.round(value * 10) / 10));
-people.forEach((person, index) => {
-  const role = roleProfiles[index % roleProfiles.length],
-    rank = Math.floor(index / roleProfiles.length);
-  person[2] = role.role;
-  person[3] = role.department;
-  person[5] = role.description;
-  person[6] = role.path;
-  person[7] = role.next;
-  person[8] = softNames.map((_, skill) =>
-    clampScore(softLevels[rank] + ((index % 5) - 2) * 0.14 + (((skill * 3 + index * 2) % 7) - 3) * 0.12),
-  );
-  person[9] = role.hard.map((_, skill) =>
-    clampScore(hardLevels[rank] + ((index % 5) - 2) * 0.16 + (((skill * 5 + index * 2) % 7) - 3) * 0.13),
-  );
-  person[10] = index % roleProfiles.length;
-});
-const requiredHeaders = [
-  "id",
-  "name",
-  "role",
-  "department",
-  "tenure_years",
-  "job_description",
-  "career_path",
-  "next_role",
-  "type",
-  "skill",
-  "initial",
-  "current",
-  "weight",
-  "development_action",
-];
-const optionalHeaders = [
-  "initial_date",
-  "current_date",
-  "assessor",
-  "evidence",
-  "target",
-  "aspiration",
-  "development_owner",
-  "development_due",
-  "history",
-  "availability",
-];
-const headers = [...requiredHeaders, ...optionalHeaders];
-const advice = {
-  Leadership: "Affiancare un team leader e coordinare una breve riunione di reparto.",
-  Comunicazione: "Allenare passaggi di consegna chiari e chiedere feedback ai colleghi.",
-  "Lavoro di squadra": "Partecipare a un’attività interfunzionale e condividere obiettivi e risultati.",
-  "Problem solving": "Analizzare un problema ricorrente con il metodo dei 5 perché.",
-  "Capacità decisionale": "Discutere casi pratici con il responsabile e motivare le scelte.",
-  Responsabilità: "Concordare un obiettivo misurabile e verificarne periodicamente i risultati.",
-  "Attenzione alla sicurezza": "Ripassare le procedure e partecipare a un confronto sui rischi di reparto.",
-  "Orientamento alla qualità": "Rivedere una non conformità e proporre un’azione correttiva.",
-  Adattabilità: "Svolgere un affiancamento su una diversa postazione.",
-  "Gestione dei conflitti": "Esercitare ascolto attivo e confronto costruttivo con un tutor.",
-};
+// One value per group of five people, chosen so that the sample spans all four matrix areas.
+const softLevels = [1.8, 2.1, 2.4, 2.6, 2.7, 2.9, 3.1, 3.2, 3.4, 3.6];
+const hardLevels = [3.3, 1.9, 3, 2.2, 3.5, 2.4, 1.8, 3.2, 2.2, 3.6];
+const sampleGrades = ["D1", "D2", "C1", "C2", "C3", "B1"];
+const softTargets = [3, 3, 3, 3, 2.5, 2.5, 3, 3, 3, 2.5];
+const hardTargets = [3, 3, 3, 3, 3, 2.5, 3, 3.5, 3, 3];
+const clampScore = (value) => Math.max(SCORE_MIN, Math.min(SCORE_MAX, Math.round(value * 10) / 10));
+// Detailed rows (one per person and skill) behind the built-in demonstration.
 function sampleRows() {
-  return people.flatMap((p) => {
-    const role = roleProfiles[p[10]];
-    const extras = (current, initial, target) => [
-      "2023-01-15",
-      "2026-01-15",
-      "Responsabile di reparto",
-      "Esempio simulato: osservazione da verificare.",
-      target,
-      "Disponibile a esplorare un percorso di coordinamento.",
-      "Responsabile e collaboratore",
-      "2026-12-15",
-      `2023-01-15:${initial}|2024-07-15:${clampScore((initial + current) / 2)}|2026-01-15:${current}`,
-      "Disponibilità da discutere durante il colloquio.",
-    ];
+  return samplePeople.flatMap(([name, tenure], index) => {
+    const role = roleProfiles[index % roleProfiles.length],
+      rank = Math.floor(index / roleProfiles.length),
+      offset = ((index % 5) - 2) * 0.1;
+    const person = {
+      id: `P${String(index + 1).padStart(3, "0")}`,
+      name,
+      role: role.role,
+      department: role.department,
+      tenure_years: tenure,
+      job_description: role.description,
+      career_path: role.path,
+      next_role: role.next,
+      age: 21 + tenure + ((index * 7) % 23),
+      level: sampleGrades[Math.min(sampleGrades.length - 1, Math.floor(tenure / 2.5))],
+      cost_center: role.costCenter,
+      initial_date: "2023-01-15",
+      current_date: "2026-01-15",
+      assessor: "Responsabile di reparto",
+      evidence: "Esempio simulato: osservazione da verificare.",
+      aspiration: "Disponibile a esplorare un percorso di coordinamento.",
+      availability: "Disponibilità da discutere durante il colloquio.",
+      development_owner: "Responsabile e collaboratore",
+      development_due: "2026-12-15",
+    };
+    const skillRows = (type, level, step, spread, targets) =>
+      framework[type].map(({ skill, weight, action }, i) => {
+        const current = clampScore(level + offset + (((i * step + index * 2) % 7) - 3) * spread),
+          initial = clampScore(current - (0.2 + (i % 4) * 0.1));
+        const row = {
+          ...person,
+          type,
+          skill,
+          initial,
+          current,
+          weight,
+          development_action: action,
+          target: targets[i],
+          history: `2023-01-15:${initial}|2024-07-15:${clampScore((initial + current) / 2)}|2026-01-15:${current}`,
+        };
+        return headers.map((h) => row[h]);
+      });
     return [
-      ...softNames.map((skill, i) => {
-        const initial = clampScore(p[8][i] - (0.3 + (i % 4) * 0.15));
-        return [
-          ...p.slice(0, 8),
-          "soft",
-          skill,
-          initial,
-          p[8][i],
-          i === 0 ? 1.5 : 1,
-          advice[skill],
-          ...extras(p[8][i], initial, [4, 4, 4, 4, 3.5, 4, 4.5, 4, 3.5, 4][i]),
-        ];
-      }),
-      ...role.hard.map((skill, i) => {
-        const initial = clampScore(p[9][i] - (0.3 + (i % 3) * 0.15));
-        return [
-          ...p.slice(0, 8),
-          "hard",
-          skill,
-          initial,
-          p[9][i],
-          role.weights[i],
-          "Concordare con il responsabile formazione pratica e verifica sul campo.",
-          ...extras(p[9][i], initial, i === 3 ? 4.5 : 4),
-        ];
-      }),
+      ...skillRows("soft", softLevels[rank], 3, 0.1, softTargets),
+      ...skillRows("hard", hardLevels[rank], 5, 0.1, hardTargets),
+    ];
+  });
+}
+// The same people in the employee format, one row each: content of the downloadable example.
+function sampleEmployeeRows() {
+  return loadData([headers, ...sampleRows()]).map((p) => {
+    // Numbers stay numbers so that spreadsheets can calculate with them.
+    const field = ([key]) => (key === "age" ? Number(p[key]) : p[key]);
+    return [
+      ...employeeColumns.map(field),
+      ...scoreColumns.map((c) => p.skills.find((s) => s.type === c.type && s.skill === c.skill)[c.phase]),
+      ...optionalEmployeeColumns.map(field),
     ];
   });
 }

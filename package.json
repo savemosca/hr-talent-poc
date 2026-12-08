@@ -1,0 +1,12 @@
+{
+  "name": "talentflow",
+  "private": true,
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "start": "node server/server.cjs",
+    "users": "node server/manage-users.cjs",
+    "test": "node tests/dashboard.test.cjs && node --test tests/server.test.cjs"
+  }
+}
