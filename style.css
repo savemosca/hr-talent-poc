@@ -3203,3 +3203,7 @@ input[type="checkbox"] {
     padding-left: 51px !important;
   }
 }
+.brand-icon {
+  display: block;
+  flex: none;
+}

@@ -1,6 +1,6 @@
 # TalentFlow brand direction
 
-This is a working identity for the proof of concept, not an official corporate identity. It uses no logos. Have it checked by the company's communication team before wider use.
+This is a working identity for the proof of concept, not an official corporate identity. It uses no company logos. Have it checked by the company's communication team before wider use.
 
 ## Positioning
 
@@ -9,7 +9,7 @@ TalentFlow helps HR and production managers have better-informed conversations a
 ## Expression
 
 - **Name:** TalentFlow, written as one word, capital T and F in prose.
-- **No logos:** the header shows the product name as plain text, without a symbol.
+- **Icon:** an original symbol taken from the talent matrix: two axes, the highlighted upper-right area and two dots for growth. The source is `assets/icons/icon.svg`; the other files in that folder are rendered from it, with simplified 16 and 32 px versions in `favicon.ico`. No company logos are used.
 - **Voice:** direct, respectful, supportive and specific. Describe observations and development actions; avoid labels that imply a final hiring or promotion decision.
 - **Typography:** Runda is used only where it is already installed on the computer; it is proprietary and is not bundled. Otherwise Helvetica Neue, Helvetica or Arial. Page headings are light with slightly tight spacing; body text uses normal sentence case. Informational text is at least 10 px (most at 11 px or more). Text in the main views was measured at a contrast of at least 4.5:1 in both themes, excluding text inside charts.
 

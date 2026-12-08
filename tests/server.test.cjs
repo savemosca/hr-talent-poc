@@ -94,6 +94,18 @@ test("nothing is served without signing in", async () => {
   assert.ok(!(await (await get("/login?message=<script>")).text()).includes('<script>"'));
 });
 
+test("icons and manifest are available before signing in", async () => {
+  const manifest = await (await get("/site.webmanifest")).json();
+  const page = await (await get("/login")).text();
+  const linked = [...page.matchAll(/(?:href|src)="(\/(?:assets|site)[^"]+)"/g)].map((m) => m[1]);
+  for (const url of ["/favicon.ico", ...linked, ...manifest.icons.map((icon) => "/" + icon.src)]) {
+    const response = await get(url);
+    assert.equal(response.status, 200, url);
+    assert.match(response.headers.get("content-type"), /^(image|application\/manifest)/, url);
+  }
+  assert.equal((await get("/assets/portraits/demo-portrait-sprite.png")).status, 401);
+});
+
 test("local users sign in and out", async () => {
   const response = await signIn("  ANNA@example.com ");
   assert.equal(response.headers.get("location"), "/");

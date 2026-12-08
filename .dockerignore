@@ -4,6 +4,8 @@
 !index.html
 !style.css
 !js
+!site.webmanifest
+!assets/icons
 !assets/portraits
 !outputs/sample-data/TalentFlow-sample-data.xlsx
 !server

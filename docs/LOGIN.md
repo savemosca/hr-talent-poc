@@ -58,6 +58,10 @@ podman exec -it talentflow node server/manage-users.cjs add mario.rossi "Mario R
 - To keep the Entra secret out of the environment, provide it as a container secret and set `ENTRA_CLIENT_SECRET_FILE` to its path, for example `/run/secrets/entra`.
 - Rebuild with `--pull` at least monthly for security updates. Run a single container: sessions are kept in memory.
 
+## Install as an app
+
+Opened from the server, the dashboard can be installed with its own icon: in Chrome or Edge use the install button in the address bar, on iPhone or iPad **Share → Add to Home Screen**. It still needs the server to open.
+
 ## How it behaves
 
 - A session ends after 30 minutes without activity, after 8 hours, or when the server restarts. Imported data is then removed from the tab and must be imported again.

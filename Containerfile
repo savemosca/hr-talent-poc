@@ -4,9 +4,9 @@ FROM docker.io/library/node:26-alpine
 
 WORKDIR /app
 # Only what the server needs. Files belong to root, so the running process cannot change them.
-COPY package.json index.html style.css ./
+COPY package.json index.html style.css site.webmanifest ./
 COPY js ./js
-COPY assets/portraits ./assets/portraits
+COPY assets ./assets
 COPY outputs/sample-data ./outputs/sample-data
 COPY server ./server
 

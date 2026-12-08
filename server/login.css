@@ -50,6 +50,9 @@ main {
   background: var(--card);
 }
 .product {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 0 0 22px;
   font-size: 18px;
   font-weight: 500;

@@ -40,12 +40,17 @@ function loginPage({ acceptLanguage = "", message = "", entra = false }) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${t.title} | TalentFlow</title>
+  <link rel="icon" href="/assets/icons/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/assets/icons/icon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <meta name="theme-color" content="#121f33">
   <link rel="stylesheet" href="/auth/login.css">
   <script src="/auth/login.js"></script>
 </head>
 <body>
 <main>
-  <p class="product">TalentFlow</p>
+  <p class="product"><img src="/assets/icons/icon.svg" alt="" width="36" height="36">TalentFlow</p>
   <h1>${t.title}</h1>
   <p class="intro">${t.intro}</p>
   ${notice ? `<p class="message" role="alert">${notice}</p>` : ""}

@@ -21,17 +21,20 @@ const TYPES = {
   ".css": "text/css; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".ico": "image/x-icon",
+  ".webmanifest": "application/manifest+json",
   ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 };
 const HEADERS = {
   "Content-Security-Policy":
-    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "same-origin",
   "Cache-Control": "no-store",
 };
-// Only these files can be requested; everything else in the folder stays private.
-function publicFiles() {
+// Only these files can be requested after signing in; everything else in the folder stays private.
+function dashboardFiles() {
   const files = new Map([
     ["/", "index.html"],
     ["/index.html", "index.html"],
@@ -63,6 +66,17 @@ function networkOf(value) {
   return groups.slice(0, 4).join(":") + "::/64";
 }
 
+// Icons and the web app manifest are needed by the sign-in page and by browsers, which request them without cookies.
+function openFiles() {
+  const files = new Map([
+    ["/site.webmanifest", "site.webmanifest"],
+    ["/favicon.ico", "assets/icons/favicon.ico"],
+  ]);
+  for (const name of fs.readdirSync(path.join(ROOT, "assets/icons")))
+    if (/\.(png|svg|ico)$/.test(name)) files.set(`/assets/icons/${name}`, `assets/icons/${name}`);
+  return files;
+}
+
 // Counts failures per key and forgets them after the window.
 function limiter(max) {
   const failures = new Map();
@@ -91,7 +105,8 @@ function limiter(max) {
 function createApp(config, log = console.log) {
   const users = userStore(config.usersFile),
     entra = config.entra && entraClient(config.entra),
-    files = publicFiles(),
+    files = dashboardFiles(),
+    open = openFiles(),
     sessions = new Map(),
     usedAttempts = new Map(),
     attemptKey = crypto.randomBytes(32),
@@ -292,10 +307,13 @@ function createApp(config, log = console.log) {
         log(`Entra ID sign-in failed: ${error.message}`);
         return toLogin(res, "failed", [cookie(ATTEMPT, "", 0)]);
       }
+    const sendFile = (file) =>
+      send(res, 200, fs.readFileSync(path.join(ROOT, file)), { "Content-Type": TYPES[path.extname(file)] });
+    if (route.startsWith("GET ") && open.has(url.pathname)) return sendFile(open.get(url.pathname));
     if (!sessionOf(req)) return url.pathname === "/" ? toLogin(res) : send(res, 401, "Sign in required");
     const file = route.startsWith("GET ") && files.get(url.pathname);
     if (!file) return send(res, 404, "Not found");
-    send(res, 200, fs.readFileSync(path.join(ROOT, file)), { "Content-Type": TYPES[path.extname(file)] });
+    sendFile(file);
   }
   const server = http.createServer((req, res) =>
     handle(req, res).catch((error) => {
