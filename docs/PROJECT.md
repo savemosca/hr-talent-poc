@@ -172,4 +172,4 @@ Do not commit real employee data. `.gitignore` excludes ordinary Excel and CSV f
 - Add structured review, calibration and challenge of evaluations; define what happens when data is incomplete or assessors disagree.
 - Test with representative users, keyboard and assistive technologies, multiple screen sizes and supported browsers. Add real browser tests and broader CSV/error/storage tests.
 - Decide whether direct Excel import, user editing, PDF reporting and integrations are actually needed. Preserve an offline option if company policy and project needs require it.
-- Maintain the private repository and review access before sharing. The repository contains fictional sample data only; real employee data must remain excluded.
+- The repository is public and contains placeholder data only. Real employee data, exports, `.env` and local users must remain excluded.

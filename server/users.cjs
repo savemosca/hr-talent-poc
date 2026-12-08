@@ -11,8 +11,20 @@ const MIN_PASSWORD = 12,
   MAX_PASSWORD = 256;
 const normalize = (username) => String(username).trim().normalize("NFKC").toLowerCase();
 
-const derive = (password, salt, cost) =>
-  scrypt(password.normalize("NFKC"), salt, 32, { ...cost, maxmem: 256 * cost.N * cost.r });
+// Each hash uses about 128 MB on purpose, to slow down guessing; at most two run together to limit the total.
+let running = 0;
+const waiting = [];
+async function derive(password, salt, cost) {
+  if (running >= 2) await new Promise((resume) => waiting.push(resume));
+  else running++;
+  try {
+    return await scrypt(password.normalize("NFKC"), salt, 32, { ...cost, maxmem: 256 * cost.N * cost.r });
+  } finally {
+    // The slot passes directly to the next in line, if any.
+    if (waiting.length) waiting.shift()();
+    else running--;
+  }
+}
 async function hashPassword(password) {
   if (password.length < MIN_PASSWORD || password.length > MAX_PASSWORD)
     throw Error(`The password must have between ${MIN_PASSWORD} and ${MAX_PASSWORD} characters.`);

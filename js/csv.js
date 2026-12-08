@@ -110,7 +110,8 @@ function keepKnownColumns(rows) {
 }
 function loadData(rows) {
   if (rows.length < 2) throw Error("The file is empty.");
-  rows = keepKnownColumns(rows);
+  // Removes the quote that csvCell and the Excel converter add in front of text that looks like a formula.
+  rows = keepKnownColumns(rows).map((row) => row.map((v) => String(v).replace(/^'(?=[=+\-@\t\r])/, "")));
   const head = rows[0].map(fieldName);
   const repeated = head.findIndex((h, i) => head.indexOf(h) !== i);
   if (repeated >= 0) throw Error("Duplicate column: " + rows[0][repeated].trim());

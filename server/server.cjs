@@ -3,6 +3,7 @@
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
+const net = require("node:net");
 const path = require("node:path");
 const { readConfig } = require("./config.cjs");
 const { entraClient } = require("./entra.cjs");
@@ -46,6 +47,22 @@ function publicFiles() {
   return files;
 }
 
+// Address used to count failures: without the port some proxies add, and with IPv6 reduced to its /64 network,
+// because one connection normally owns all the addresses in it.
+function networkOf(value) {
+  let ip = String(value || "").trim();
+  const withPort = /^\[([^\]]+)\](?::\d+)?$/.exec(ip) || /^(\d+\.\d+\.\d+\.\d+):\d+$/.exec(ip);
+  if (withPort) ip = withPort[1];
+  ip = ip.replace(/%.*$/, "").replace(/^::ffff:(?=\d+\.)/i, "");
+  if (net.isIPv4(ip)) return ip;
+  if (!net.isIPv6(ip)) return "unknown";
+  const [head, tail] = new URL(`http://[${ip}]`).hostname.slice(1, -1).split("::"),
+    start = head ? head.split(":") : [],
+    end = tail ? tail.split(":") : [],
+    groups = tail === undefined ? start : [...start, ...Array(8 - start.length - end.length).fill("0"), ...end];
+  return groups.slice(0, 4).join(":") + "::/64";
+}
+
 // Counts failures per key and forgets them after the window.
 function limiter(max) {
   const failures = new Map();
@@ -76,9 +93,11 @@ function createApp(config, log = console.log) {
     entra = config.entra && entraClient(config.entra),
     files = publicFiles(),
     sessions = new Map(),
-    attempts = new Map(),
+    usedAttempts = new Map(),
+    attemptKey = crypto.randomBytes(32),
     perUser = limiter(5),
-    perAddress = limiter(30);
+    perAddress = limiter(30),
+    perEntraAddress = limiter(30);
   // The __Host- prefix stops other sites on the same domain from setting the cookie; it requires https.
   const prefix = config.secure ? "__Host-" : "",
     SESSION = prefix + "talentflow-session",
@@ -94,13 +113,34 @@ function createApp(config, log = console.log) {
       ?.slice(name.length + 1);
   const audit = (event, req, who) =>
     log(JSON.stringify({ time: new Date().toISOString(), event, user: who, address: address(req) }));
-  const address = (req) =>
-    (config.trustProxy &&
+  const address = (req) => {
+    // The last entry is the one added by our own proxy; the others can be invented by the client.
+    const forwarded =
+      config.trustProxy &&
       String(req.headers["x-forwarded-for"] || "")
         .split(",")
-        .at(-1)
-        .trim()) ||
-    req.socket.remoteAddress;
+        .at(-1);
+    return networkOf(forwarded || req.socket.remoteAddress);
+  };
+  const headers = config.secure ? { ...HEADERS, "Strict-Transport-Security": "max-age=31536000" } : HEADERS;
+  // A Microsoft sign-in in progress is kept encrypted in the person's own cookie, so anonymous visitors
+  // cannot fill the server's memory.
+  function seal(attempt) {
+    const iv = crypto.randomBytes(12),
+      cipher = crypto.createCipheriv("aes-256-gcm", attemptKey, iv);
+    const data = Buffer.concat([cipher.update(JSON.stringify(attempt), "utf8"), cipher.final()]);
+    return Buffer.concat([iv, cipher.getAuthTag(), data]).toString("base64url");
+  }
+  function unseal(value) {
+    try {
+      const raw = Buffer.from(value, "base64url"),
+        decipher = crypto.createDecipheriv("aes-256-gcm", attemptKey, raw.subarray(0, 12), { authTagLength: 16 });
+      decipher.setAuthTag(raw.subarray(12, 28));
+      return JSON.parse(Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8"));
+    } catch {
+      return null;
+    }
+  }
 
   const isValid = (session) => {
     const now = Date.now();
@@ -121,8 +161,8 @@ function createApp(config, log = console.log) {
     if (!passive) session.seen = Date.now();
     return session;
   }
-  function send(res, status, body = "", headers = {}) {
-    res.writeHead(status, { ...HEADERS, ...headers });
+  function send(res, status, body = "", extra = {}) {
+    res.writeHead(status, { ...headers, ...extra });
     res.end(body);
   }
   const redirect = (res, location, cookies = []) => send(res, 303, "", { Location: location, "Set-Cookie": cookies });
@@ -172,22 +212,29 @@ function createApp(config, log = console.log) {
     });
   }
   async function entraStart(req, res) {
-    if (attempts.size >= 10000) return toLogin(res, "failed");
-    const { url, attempt } = await entra.start(),
-      id = token();
-    attempts.set(id, { ...attempt, expires: Date.now() + SIGN_IN_TIME });
-    redirect(res, url, [cookie(ATTEMPT, id, SIGN_IN_TIME / 1000)]);
+    const { url, attempt } = await entra.start();
+    const value = seal({ ...attempt, expires: Date.now() + SIGN_IN_TIME });
+    redirect(res, url, [cookie(ATTEMPT, value, SIGN_IN_TIME / 1000)]);
   }
   async function entraCallback(req, res, query) {
-    const id = cookieValue(req, ATTEMPT),
-      attempt = attempts.get(id),
+    const attempt = unseal(cookieValue(req, ATTEMPT) || ""),
+      from = address(req),
       clear = [cookie(ATTEMPT, "", 0)];
-    attempts.delete(id);
-    if (!attempt || attempt.expires < Date.now() || query.get("state") !== attempt.state || !query.get("code")) {
+    if (perEntraAddress.blocked(from)) return toLogin(res, "limited", clear);
+    perEntraAddress.fail(from);
+    if (
+      !attempt ||
+      attempt.expires < Date.now() ||
+      usedAttempts.has(attempt.state) ||
+      query.get("state") !== attempt.state ||
+      !query.get("code")
+    ) {
       audit("entra-rejected", req, query.get("error") ? "provider-error" : "invalid-state");
       return toLogin(res, "failed", clear);
     }
+    usedAttempts.set(attempt.state, attempt.expires);
     const user = await entra.finish(query.get("code"), attempt);
+    perEntraAddress.undo(from);
     if (!user) {
       audit("entra-not-authorised", req, "");
       return toLogin(res, "denied", clear);
@@ -196,6 +243,7 @@ function createApp(config, log = console.log) {
   }
 
   async function handle(req, res) {
+    if (!URL.canParse(req.url, config.origin)) return send(res, 400, "Bad request");
     const url = new URL(req.url, config.origin),
       route = `${req.method === "HEAD" ? "GET" : req.method} ${url.pathname}`;
     // Forms are accepted only from this site, which blocks cross-site request forgery.
@@ -257,8 +305,14 @@ function createApp(config, log = console.log) {
   );
   server.requestTimeout = 30000;
   const sweep = setInterval(() => {
-    for (const [id, session] of sessions) if (!isValid(session)) sessions.delete(id);
-    for (const [id, attempt] of attempts) if (attempt.expires < Date.now()) attempts.delete(id);
+    try {
+      for (const [id, session] of sessions) if (!isValid(session)) sessions.delete(id);
+    } catch (error) {
+      // Requests are refused while the users file is unreadable, but the server keeps running.
+      log(`Cannot check local users: ${error.message}`);
+    }
+    for (const [state, expires] of usedAttempts) if (expires < Date.now()) usedAttempts.delete(state);
+    perEntraAddress.sweep();
     perUser.sweep();
     perAddress.sweep();
   }, MINUTE);
@@ -272,11 +326,18 @@ if (require.main === module) {
     const envFile = path.join(ROOT, ".env");
     if (fs.existsSync(envFile)) process.loadEnvFile(envFile);
     const config = readConfig(process.env),
-      { server, users } = createApp(config);
+      { server, users } = createApp(config),
+      hasUsers = users.list().length > 0;
+    // Containers stop the server with SIGTERM.
+    for (const signal of ["SIGTERM", "SIGINT"])
+      process.once(signal, () => {
+        server.close();
+        server.closeAllConnections();
+      });
     server.listen(config.port, config.host, () => {
       console.log(`TalentFlow is available at ${config.origin}`);
       console.log(`Entra ID: ${config.entra ? "enabled, redirect URI " + config.entra.redirectUri : "not configured"}`);
-      if (!users.list().length) console.log("No local users yet. Add one with: npm run users -- add <username>");
+      if (!hasUsers) console.log("No local users yet. Add one with: npm run users -- add <username>");
     });
   } catch (error) {
     console.error(`Cannot start: ${error.message}`);

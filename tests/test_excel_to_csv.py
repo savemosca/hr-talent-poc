@@ -70,6 +70,12 @@ class ExcelToCsvTests(unittest.TestCase):
         with self.assertRaisesRegex(converter.ConversionError, 'Missing required columns: Hard attuale'):
             converter.normalize_employees([header[:-1], row[:-1]], False)
 
+    def test_formulas_are_neutralised(self):
+        for value in ('=1+1', "+cmd|' /C calc'!A0", '-x', '@SUM(A1)'):
+            self.assertEqual(converter.safe_cell(value), "'" + value)
+        for value in ('', 'Rossi', '-1', '+2,5', '2026-01-15'):
+            self.assertEqual(converter.safe_cell(value), value)
+
     def test_missing_sheet_reports_clear_error(self):
         workbook = ROOT / 'outputs' / 'sample-data' / 'TalentFlow-sample-data.xlsx'
         with self.assertRaisesRegex(converter.ConversionError, 'not found'):

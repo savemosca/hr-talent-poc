@@ -34,7 +34,7 @@ function updateTheme() {
     language === "en" ? (darkTheme ? "Light theme" : "Dark theme") : darkTheme ? "Tema chiaro" : "Tema scuro";
   $("theme-icon").textContent = darkTheme ? "☀" : "◐";
 }
-const t = (value) => (language === "en" ? translations[value] || value : value);
+const t = (value) => (language === "en" && Object.hasOwn(translations, value) ? translations[value] : value);
 const initialNotice = {
   it: "Stai visualizzando dati dimostrativi interamente fittizi. Importa un CSV per esplorare i tuoi dati in locale.",
   en: "You are viewing entirely fictional demonstration data. Import a CSV to explore your data locally.",

@@ -243,7 +243,78 @@ test("unsafe settings are refused", () => {
     () => readConfig({ ENTRA_TENANT_ID: "common", ENTRA_CLIENT_ID: CLIENT, ENTRA_CLIENT_SECRET: "x" }),
     /IDs/,
   );
-  assert.equal(readConfig({ BASE_URL: "https://dashboard.example" }).secure, true);
+  assert.throws(() => readConfig({ BASE_URL: "https://dashboard.example" }), /TRUST_PROXY/);
+  assert.equal(readConfig({ BASE_URL: "https://dashboard.example", TRUST_PROXY: "1" }).secure, true);
+  const ids = { ENTRA_TENANT_ID: TENANT, ENTRA_CLIENT_ID: CLIENT };
+  assert.throws(() => readConfig({ ...ids, ENTRA_CLIENT_SECRET: "x" }), /ENTRA_REQUIRED_ROLE/);
+  const secretFile = path.join(folder, "secret");
+  fs.writeFileSync(secretFile, "from-file\n");
+  assert.equal(
+    readConfig({ ...ids, ENTRA_CLIENT_SECRET_FILE: secretFile, ENTRA_ALLOW_WITHOUT_ROLE: "1" }).entra.clientSecret,
+    "from-file",
+  );
+});
+
+// Starts a second server with other settings and returns a function that posts a sign-in to it.
+async function otherServer(env) {
+  const other = createApp(readConfig({ USERS_FILE: usersFile, ...env }), () => {});
+  const port = await listen(other.server);
+  const base = `http://127.0.0.1:${port}`;
+  const attempt = (password, forwarded) =>
+    fetch(base + "/auth/login", {
+      method: "POST",
+      redirect: "manual",
+      headers: { origin: env.BASE_URL, "x-forwarded-for": forwarded },
+      body: new URLSearchParams({ username: "anna@example.com", password }),
+    }).then((r) => r.headers.get("location"));
+  const close = () => (other.server.closeAllConnections(), other.server.close());
+  return { base, attempt, close };
+}
+
+test("changing port, IPv6 address or forwarded entries does not reset the limit", async () => {
+  const { base, attempt, close } = await otherServer({ BASE_URL: "https://dashboard.example", TRUST_PROXY: "1" });
+  const sources = {
+    port: (i) => `203.0.113.9:${50000 + i}`,
+    "IPv6 host": (i) => `2001:db8:1:1::${i + 1}`,
+    "IPv6 with port": (i) => `[2001:db8:2:2::${i + 1}]:${50000 + i}`,
+    "invented entries": (i) => `198.51.100.${i}, 203.0.113.10`,
+  };
+  for (const [name, source] of Object.entries(sources)) {
+    const results = [];
+    for (let i = 0; i < 6; i++) results.push(await attempt("wrong password", source(i)));
+    assert.equal(results.filter((r) => r.includes("invalid")).length, 5, name);
+  }
+  assert.equal(await attempt(PASSWORD, "203.0.113.200"), "/", "other addresses are not affected");
+  assert.match((await fetch(base + "/login")).headers.get("strict-transport-security"), /max-age/);
+  close();
+});
+
+test("anonymous visitors cannot block Microsoft sign-in", async () => {
+  for (let i = 0; i < 20; i++)
+    await Promise.all(Array.from({ length: 50 }, () => get("/auth/entra").then((r) => r.text())));
+  assert.match((await get("/auth/entra")).headers.get("location"), /authorize/);
+  const forged = await get("/auth/entra/callback?code=a&state=b", "talentflow-signin=" + "A".repeat(80));
+  assert.match(forged.headers.get("location"), /failed/);
+});
+
+test("a damaged users file refuses access without stopping the server", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const file = path.join(folder, "damaged.json"),
+    lines = [];
+  const other = createApp(readConfig({ USERS_FILE: file }), (line) => lines.push(line));
+  const port = await listen(other.server);
+  other.sessions.set("abc", {
+    user: { provider: "local", username: "anna", version: "1" },
+    seen: Date.now(),
+    expires: Date.now() + 1e6,
+  });
+  fs.writeFileSync(file, "{ damaged");
+  t.mock.timers.tick(60000);
+  assert.match(lines.join(), /Cannot check local users/);
+  const response = await fetch(`http://127.0.0.1:${port}/auth/me`, { headers: { cookie: "talentflow-session=abc" } });
+  assert.equal(response.status, 500);
+  other.server.closeAllConnections();
+  other.server.close();
 });
 
 test("the command line manages users", () => {

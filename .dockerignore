@@ -1,0 +1,11 @@
+# Nothing enters the image unless it is listed here.
+*
+!package.json
+!index.html
+!style.css
+!js
+!assets/portraits
+!outputs/sample-data/TalentFlow-sample-data.xlsx
+!server
+server/data
+**/.DS_Store

@@ -113,6 +113,9 @@ assert.equal(vm.runInContext(`csvCell('=HYPERLINK("x")')`,context),`"'=HYPERLINK
 assert.equal(vm.runInContext(`csvCell('+1')`,context),`"'+1"`);
 assert.equal(vm.runInContext(`csvCell(-1)`,context),'"-1"');
 assert.equal(vm.runInContext(`csvCell('Rossi')`,context),'"Rossi"');
+// The protective quote disappears on import, and words such as "constructor" are ordinary text.
+assert.equal(vm.runInContext(`(()=>{const r=sampleEmployeeRows();r[0][6]='- Assembly';r[0][0]="'Ndrea";const p=loadData(parseCSV(csvEncode(r,employeeHeaders)))[0];return p.job_description+'|'+p.name})()`,context),"- Assembly|'Ndrea");
+assert.equal(vm.runInContext(`language='en';t('constructor')`,context),'constructor');
 // The matrix table names the same areas as the chart, using the 2.5 threshold on both axes.
 vm.runInContext('language="it"',context);
 assert.equal(vm.runInContext(`matrixArea(2.5,2.5)`,context),'Area da approfondire');

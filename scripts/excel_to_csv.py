@@ -276,6 +276,13 @@ def normalize_employees(rows, date_1904):
     return titles, output, len(output)
 
 
+def safe_cell(value):
+    """Neutralise text that a spreadsheet program would run as a formula; the dashboard removes the quote."""
+    if value[:1] in ('=', '+', '-', '@', '\t', '\r') and not re.fullmatch(r'[+-]?\d+(?:[.,]\d+)?', value):
+        return "'" + value
+    return value
+
+
 def available_output(input_path):
     base = input_path.with_name(input_path.stem + '.dashboard.csv')
     candidate, suffix = base, 2
@@ -312,7 +319,7 @@ def main(argv=None):
         with output_path.open('x', encoding='utf-8-sig', newline='') as handle:
             writer = csv.writer(handle, delimiter=';', lineterminator='\r\n')
             writer.writerow(headers)
-            writer.writerows(data)
+            writer.writerows([safe_cell(value) for value in row] for row in data)
     except FileExistsError:
         raise ConversionError(f'Output already exists: {output_path}. Choose a different path.') from None
     print(f'Created: {output_path.resolve()}')
